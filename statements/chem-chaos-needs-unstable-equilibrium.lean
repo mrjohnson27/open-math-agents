@@ -68,10 +68,12 @@ def Chaotic (V : (Fin 3 → ℝ) → (Fin 3 → ℝ)) : Prop :=
     (∀ v ∈ K, Φ 0 v = v ∧ ∀ t, Φ t v ∈ K ∧ HasDerivAt (fun τ => Φ τ v) (V (Φ t v)) t) ∧
     0 < Dynamics.coverEntropy (Φ 1) K
 
-/-- The equilibrium `p` of `v' = V v` is Lyapunov stable for the flow on the orthant. -/
+/-- The equilibrium `p` of `v' = V v` is Lyapunov stable for the flow on the orthant.
+The derivative is taken within the trajectory interval: at its interior points this also enforces
+left continuity, so a piecewise trajectory that jumps cannot be counted as a solution. -/
 def LyapunovStable (V : (Fin 3 → ℝ) → (Fin 3 → ℝ)) (p : Fin 3 → ℝ) : Prop :=
   ∀ ε > 0, ∃ δ > 0, ∀ (T : ℝ) (γ : ℝ → (Fin 3 → ℝ)), (∀ i, 0 ≤ γ 0 i) → dist (γ 0) p < δ →
-    (∀ t ∈ Set.Ico 0 T, HasDerivWithinAt γ (V (γ t)) (Set.Ici t) t) →
+    (∀ t ∈ Set.Ico 0 T, HasDerivWithinAt γ (V (γ t)) (Set.Ico 0 T) t) →
       ∀ t ∈ Set.Ico 0 T, dist (γ t) p < ε
 
 /-- Every chaotic quadratic chemical system with at most `7` monomials has an unstable equilibrium
