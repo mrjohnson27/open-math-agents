@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_275752
 
+-- Source: https://mathoverflow.net/questions/275752
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/155f268d7286aa4e9e993b764c62586e53c7dfff/proofs/mo-275752.lean
+-- Background: Vandenberghe and Boyd, Semidefinite Programming, §1.
+
 open Matrix Filter
 open scoped Topology
 
@@ -71,23 +75,14 @@ private theorem upper_equivalence {n : ℕ} (law : Missing n → ℝ) (hw : ∀ 
     (∀ (C : Covariance n) (t : Missing n → ℝ), feasible C t → expectation law t ≤ U) := by
   constructor
   · intro h C t hf
-    let ε : ℕ → ℝ := fun k ↦ ((k:ℝ)+1)⁻¹
-    have he (k : ℕ) : 0 < ε k := by
-      change 0 < ((k:ℝ)+1)⁻¹
-      positivity
-    have he1 (k : ℕ) : ε k ≤ 1 := by
-      change ((k:ℝ)+1)⁻¹ ≤ 1
-      exact inv_le_one_of_one_le₀ (by linarith [Nat.cast_nonneg (α := ℝ) k])
-    have hε : Tendsto ε atTop (𝓝 0) :=
-      tendsto_inv_atTop_zero.comp (tendsto_atTop_add_const_right _ 1 tendsto_natCast_atTop_atTop)
-    have hL : Tendsto (fun k ↦ (1-ε k) * expectation law t +
-        ε k * expectation law (fun m ↦ m.card)) atTop (𝓝 (expectation law t)) := by
-      simpa using (((tendsto_const_nhds (x := (1:ℝ))).sub hε).mul
-        (tendsto_const_nhds (x := expectation law t))).add
-        (hε.mul (tendsto_const_nhds (x := expectation law (fun m ↦ m.card))))
+    -- Take the limit directly through positive regularization parameters.
+    let g (ε : ℝ) := (1-ε) * expectation law t + ε * expectation law (fun m ↦ m.card)
+    have hL : Tendsto g (𝓝[>] 0) (𝓝 (g 0)) :=
+      (show Continuous g by unfold g; fun_prop).continuousWithinAt
+    rw [← show g 0 = expectation law t by simp [g]]
     apply le_of_tendsto hL
-    filter_upwards with k
-    obtain ⟨hP,hD,hR⟩ := regularize law hw C t hf (ε k) (he k) (he1 k)
+    filter_upwards [Ioc_mem_nhdsGT (zero_lt_one : (0 : ℝ) < 1)] with ε he
+    obtain ⟨hP,hD,hR⟩ := regularize law hw C t hf ε he.1 he.2
     exact hR.trans (h _ hP hD)
   · intro h C hC hd
     exact h C (maskRisk C) ⟨hC.posSemidef, hd, fun m ↦ (hypograph C hC m _).mpr le_rfl⟩
@@ -107,11 +102,8 @@ private theorem single_mask (C : Covariance 2) (hC : isCorrelation C) (i j : Fin
     (hij : i ≠ j) : maskRisk C {i} = 1 - (C j i)^2 := by
   have hOne : ∀ k : Observed ({i} : Missing 2), k.val = j := by
     intro k
-    let k' := k.val
-    have hk : k' ≠ i := by simpa using k.property
-    change k' = j
-    clear_value k'
-    fin_cases i <;> fin_cases j <;> fin_cases k' <;> simp_all
+    have hk : k.val ≠ i := by simpa using k.property
+    omega
   let j' : Observed ({i} : Missing 2) := ⟨j, by simpa using hij.symm⟩
   have huni : ∀ k : Observed ({i} : Missing 2), k = j' := fun k ↦ Subtype.ext (hOne k)
   letI : Unique (Observed ({i} : Missing 2)) := ⟨⟨j'⟩, huni⟩
@@ -125,41 +117,35 @@ private theorem single_mask (C : Covariance 2) (hC : isCorrelation C) (i j : Fin
 private theorem all_masks : (Finset.univ : Finset (Missing 2)) =
     {∅, {(0 : Fin 2)}, {(1 : Fin 2)}, Finset.univ} := by decide
 
+private theorem mask_sum (f : Missing 2 → ℝ) :
+    ∑ m, f m = f ∅ + (f {0} + (f {1} + f Finset.univ)) := by
+  rw [all_masks]
+  have d0 : (∅ : Missing 2) ∉ ({{0}, {1}, Finset.univ} : Finset (Missing 2)) := by decide
+  have d1 : ({0} : Missing 2) ∉ ({{1}, Finset.univ} : Finset (Missing 2)) := by decide
+  have d2 : ({1} : Missing 2) ∉ ({Finset.univ} : Finset (Missing 2)) := by decide
+  rw [Finset.sum_insert d0, Finset.sum_insert d1, Finset.sum_insert d2, Finset.sum_singleton]
+
+private theorem singleton_ne_univ (i : Fin 2) : ({i} : Missing 2) ≠ Finset.univ := by
+  fin_cases i <;> decide
+
 private theorem law_sums :
     (∑ m, together m = 1) ∧ (∑ m, apart m = 1) ∧
     ∀ i, marginal together i = marginal apart i := by
-  constructor
-  · rw [all_masks]
-    have h0 : ({(0 : Fin 2)} : Missing 2) ≠ Finset.univ := by decide
-    have h1 : ({(1 : Fin 2)} : Missing 2) ≠ Finset.univ := by decide
-    have d0 : (∅ : Missing 2) ∉ ({{0}, {1}, Finset.univ} : Finset (Missing 2)) := by decide
-    have d1 : ({0} : Missing 2) ∉ ({{1}, Finset.univ} : Finset (Missing 2)) := by decide
-    have d2 : ({1} : Missing 2) ∉ ({Finset.univ} : Finset (Missing 2)) := by decide
-    rw [Finset.sum_insert d0, Finset.sum_insert d1, Finset.sum_insert d2, Finset.sum_singleton]
-    norm_num [together, h0, h1]
-  constructor
-  · rw [all_masks]
-    norm_num [apart, Finset.sum_insert, Finset.sum_singleton]
-  · intro i
-    fin_cases i <;> unfold marginal <;> rw [all_masks] <;>
-      norm_num [together, apart, Finset.sum_insert, Finset.sum_singleton]
+  refine ⟨?_, ?_, fun i => ?_⟩
+  · rw [mask_sum]
+    norm_num [together, singleton_ne_univ]
+  · rw [mask_sum]
+    norm_num [apart]
+  · fin_cases i <;> norm_num [marginal, mask_sum, together, apart, singleton_ne_univ]
+
+private theorem symm_entry {C : Covariance 2} (hp : C.PosDef) : C 1 0 = C 0 1 := by
+  simpa [Matrix.conjTranspose_apply] using congrFun (congrFun hp.isHermitian (0 : Fin 2)) (1 : Fin 2)
 
 private theorem two_risks (C : Covariance 2) (hp : C.PosDef) (hd : isCorrelation C) :
     risk together C = 1 + C 0 1 ∧ risk apart C = 1 - (C 0 1)^2 := by
-  have hsym : C 1 0 = C 0 1 := by
-    have H := congrFun (congrFun hp.isHermitian (0 : Fin 2)) (1 : Fin 2)
-    simpa [Matrix.conjTranspose_apply] using H
-  constructor
-  · unfold risk expectation
-    rw [all_masks]
-    norm_num [together, Finset.sum_insert, Finset.sum_singleton, empty_mask,
-      univ_mask, Fin.sum_univ_two, hd 0, hd 1, hsym]
-    ring
-  · unfold risk expectation
-    rw [all_masks]
-    norm_num [apart, Finset.sum_insert, Finset.sum_singleton, empty_mask,
-      single_mask C hd 0 1 (by decide), single_mask C hd 1 0 (by decide), hsym]
-    ring
+  constructor <;> unfold risk expectation <;> rw [mask_sum] <;>
+    norm_num [together, apart, singleton_ne_univ, empty_mask, univ_mask, Fin.sum_univ_two, hd 0, hd 1, symm_entry hp,
+      single_mask C hd 0 1 (by decide), single_mask C hd 1 0 (by decide)] <;> ring
 
 private def twoCorrelation (r : ℝ) : Covariance 2 :=
   Matrix.of (fun i j ↦ if i = j then 1 else r)
@@ -169,36 +155,23 @@ private theorem twoDiag (r : ℝ) : isCorrelation (twoCorrelation r) := by
   simp [twoCorrelation]
 
 private theorem twoPos (r : ℝ) (hr : 0 ≤ r) (hr1 : r < 1) : (twoCorrelation r).PosDef := by
-  apply Matrix.PosDef.of_dotProduct_mulVec_pos
-  · ext i j
-    simp [twoCorrelation, Matrix.conjTranspose_apply, eq_comm (a := j)]
-  · intro x hx
-    have hq : star x ⬝ᵥ (twoCorrelation r *ᵥ x) =
-        (x 0 + r*x 1)^2 + (1-r^2)*x 1^2 := by
-      simp [twoCorrelation, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
-      ring
-    rw [hq]
-    by_cases h : x 1 = 0
-    · have h0 : x 0 ≠ 0 := by
-        intro h0
-        apply hx
-        funext i
-        fin_cases i <;> simp [h0,h]
-      simpa [h] using sq_pos_of_ne_zero h0
-    · have H : 0 < 1-r^2 := by nlinarith
-      exact add_pos_of_nonneg_of_pos (sq_nonneg _) (mul_pos H (sq_pos_of_ne_zero h))
+  let v : Fin 2 → ℝ := fun _ => 1
+  have h : twoCorrelation r = r • vecMulVec v (star v) + (1-r) • (1 : Covariance 2) := by
+    ext i j
+    by_cases he : i = j <;>
+      simp [twoCorrelation, vecMulVec_apply, v, Matrix.one_apply, he, Matrix.smul_apply, smul_eq_mul] <;> ring
+  rw [h]
+  exact Matrix.PosDef.posSemidef_add ((posSemidef_vecMulVec_self_star v).smul hr)
+    (Matrix.PosDef.one.smul (sub_pos.mpr hr1))
 
 private theorem correlation_entry_lt (C : Covariance 2) (hp : C.PosDef)
     (hd : isCorrelation C) : C 0 1 < 1 := by
-  have hsym : C 1 0 = C 0 1 := by
-    have H := congrFun (congrFun hp.isHermitian (0 : Fin 2)) (1 : Fin 2)
-    simpa [Matrix.conjTranspose_apply] using H
   have hx : (![1, -1] : Fin 2 → ℝ) ≠ 0 := by
     intro h
     have H := congrFun h (0 : Fin 2)
     norm_num at H
   have hq := hp.dotProduct_mulVec_pos hx
-  simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two, hd 0, hd 1, hsym] at hq
+  simp [Matrix.mulVec, dotProduct, Fin.sum_univ_two, hd 0, hd 1, symm_entry hp] at hq
   linarith
 
 private theorem scale_optimum :

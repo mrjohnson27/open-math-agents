@@ -15,7 +15,7 @@ lemma key (N r : ℕ) (hr : r < 10) : Q (10 * N + r) ↔ 3 ≤ r ∧ (N = 0 ∨ 
   rw [add_comm, Q, Nat.digits_add 10 (by norm_num) r N hr (by omega)]
   rcases Nat.eq_zero_or_pos N with rfl | hN
   · simp; omega
-  · simp [hN, hN.ne', show ¬r = 0 ∧ ¬r = 1 ∧ ¬r = 2 ↔ 3 ≤ r by omega, -Nat.digits_of_two_le_of_pos]
+  · grind
 
 lemma blk (N : ℕ) :
     ∑ x ∈ Finset.range 10, (if Q (10 * N + x) then 1 else 0) = if N = 0 ∨ Q N then 7 else 0 := by

@@ -114,78 +114,6 @@ theorem big_of_ge_481106 (M N : ℤ) (x : K) (h : N < M) (hx : Ge V M x) : Big V
 
 end Val
 
-theorem part1_481106 : ∀ {K : Type} [Field K] (V : NonArchVal K) (a : ℕ → K) (d : ℕ) (r : K),
-      a 0 = 1 → polyEval a d r = 0 →
-      r ≠ 0 ∧
-      ∃ j₁ j₂ : Fin (d + 1), j₁ ≠ j₂ ∧ a j₁.1 ≠ 0 ∧ a j₂.1 ≠ 0 ∧
-        V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r = V.val (a j₂.1) + (j₂.1 : ℤ) * V.val r ∧
-        (∀ j : Fin (d + 1), a j.1 ≠ 0 →
-          V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r ≤ V.val (a j.1) + (j.1 : ℤ) * V.val r) := by
-  classical
-  intro K _ V a d r h0 hev
-  have hr : r ≠ 0 := by
-    rintro rfl
-    rw [polyEval, Fin.sum_univ_succ] at hev
-    simp [h0] at hev
-  refine ⟨hr, ?_⟩
-  set T := Finset.univ.filter (fun j : Fin (d + 1) => a j.1 ≠ 0) with hT
-  have hTne : T.Nonempty := ⟨0, by simp [hT, h0]⟩
-  obtain ⟨j₁, hj₁T, hmin⟩ := Finset.exists_min_image T
-    (fun j : Fin (d + 1) => V.val (a j.1) + (j.1 : ℤ) * V.val r) hTne
-  have ha1 : a j₁.1 ≠ 0 := by simpa [hT] using hj₁T
-  by_contra hcon
-  push Not at hcon
-  have hcon' : ∀ j₂ : Fin (d + 1), j₂ ≠ j₁ → a j₂.1 ≠ 0 →
-      V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r < V.val (a j₂.1) + (j₂.1 : ℤ) * V.val r := by
-    intro j₂ hne ha2
-    have hle := hmin j₂ (by simp [hT, ha2])
-    rcases lt_or_eq_of_le hle with h | h
-    · exact h
-    · exfalso
-      obtain ⟨j, hj, hlt⟩ := hcon j₁ j₂ (Ne.symm hne) ha1 ha2 h
-      have := hmin j (by simp [hT, hj])
-      omega
-  set M := V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r
-  have hx : a j₁.1 * r ^ j₁.1 ≠ 0 := mul_ne_zero ha1 (pow_ne_zero _ hr)
-  have hxv : V.val (a j₁.1 * r ^ j₁.1) = M := by
-    rw [V.val_mul _ _ ha1 (pow_ne_zero _ hr), v_pow_481106 V r hr]
-  have hrest : Big V M (∑ j ∈ Finset.univ.erase j₁, a j.1 * r ^ j.1) := by
-    apply big_sum_481106
-    intro j hj
-    have hne : j ≠ j₁ := Finset.ne_of_mem_erase hj
-    intro h
-    have ha2 : a j.1 ≠ 0 := left_ne_zero_of_mul h
-    rw [V.val_mul _ _ ha2 (pow_ne_zero _ hr), v_pow_481106 V r hr]
-    exact hcon' j hne ha2
-  have := (strict_481106 V M _ _ hx hxv hrest).1
-  apply this
-  rw [Finset.add_sum_erase _ (fun j : Fin (d + 1) => a j.1 * r ^ j.1) (Finset.mem_univ j₁)]
-  exact hev
-
-theorem part3a_481106 : ∀ {K : Type} [Field K] (V : NonArchVal K) (u : ℕ → K) (m : ℤ),
-      u 0 = 1 →
-      (∀ j : ℕ, 1 ≤ j → u j ≠ 0 → (j : ℤ) * m < V.val (u j)) →
-      ∀ (N : ℕ) (x : K), (x = 0 ∨ -m ≤ V.val x) →
-        polyEval u N x ≠ 0 ∧ V.val (polyEval u N x) = 0 := by
-  intro K _ V u m h0 hu N x hx
-  rw [polyEval, Fin.sum_univ_succ]
-  simp only [Fin.val_zero, pow_zero, h0, mul_one, Fin.val_succ]
-  apply strict_481106 V 0 1 _ one_ne_zero (v_one_481106 V)
-  apply big_sum_481106
-  intro j _
-  intro h
-  have hu0 : u (j.1 + 1) ≠ 0 := left_ne_zero_of_mul h
-  have hx0 : x ≠ 0 := by
-    intro hx0; subst hx0; simp at h
-  rw [V.val_mul _ _ hu0 (pow_ne_zero _ hx0), v_pow_481106 V x hx0]
-  have h1 := hu (j.1 + 1) (by omega) hu0
-  rcases hx with hx | hx
-  · exact absurd hx hx0
-  · have : ((j.1 + 1 : ℕ) : ℤ) * (-m) ≤ ((j.1 + 1 : ℕ) : ℤ) * V.val x :=
-      mul_le_mul_of_nonneg_left hx (by positivity)
-    push_cast at h1 this ⊢
-    nlinarith
-
 open Polynomial in
 theorem coeffP_481106 {K : Type} [Field K] : ∀ (d : ℕ) (α : Fin d → K) (j : ℕ),
     polyCoeff α j = (∏ t, (1 - C (α t) * X)).coeff j
@@ -410,136 +338,166 @@ theorem ssum_const_481106 {d : ℕ} (μ : ℤ) : ∀ j, j ≤ d → ssum (fun _ 
   | j + 1, h => by
     rw [ssum_succ_481106, ssum_const_481106 μ j (by omega), dif_pos (by omega)]; push_cast; ring
 
-theorem part2_481106 : ∀ {K : Type} [Field K] (V : NonArchVal K) {d : ℕ} (α : Fin d → K),
-      (∀ t : Fin d, α t ≠ 0) →
-      (∀ t₁ t₂ : Fin d, t₁ ≤ t₂ → V.val (α t₁) ≤ V.val (α t₂)) →
-      (∀ x : K, polyEval (polyCoeff α) d x = ∏ t : Fin d, (1 - α t * x)) ∧
-      polyCoeff α 0 = 1 ∧
-      (∀ j : ℕ, j ≤ d → polyCoeff α j ≠ 0 →
-        (∑ t : Fin d, if t.1 < j then V.val (α t) else 0) ≤ V.val (polyCoeff α j)) ∧
-      (∀ j : ℕ, j ≤ d →
-        (j = 0 ∨ j = d ∨
-          ∃ (h1 : j - 1 < d) (h2 : j < d), V.val (α ⟨j - 1, h1⟩) < V.val (α ⟨j, h2⟩)) →
-        polyCoeff α j ≠ 0 ∧
-        V.val (polyCoeff α j) = ∑ t : Fin d, if t.1 < j then V.val (α t) else 0) ∧
-      (∀ μ : ℤ,
-        let j₁ : ℕ := (Finset.univ.filter (fun t : Fin d => V.val (α t) < μ)).card
-        let j₂ : ℕ := (Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ)).card
-        j₁ ≤ j₂ ∧ j₂ ≤ d ∧
-        j₂ - j₁ = (Finset.univ.filter (fun t : Fin d => V.val (α t) = μ)).card ∧
-        polyCoeff α j₁ ≠ 0 ∧ polyCoeff α j₂ ≠ 0 ∧
-        V.val (polyCoeff α j₂) - V.val (polyCoeff α j₁) = ((j₂ - j₁ : ℕ) : ℤ) * μ ∧
-        (∀ j : ℕ, j ≤ d → polyCoeff α j ≠ 0 →
-          V.val (polyCoeff α j₁) + ((j : ℤ) - (j₁ : ℤ)) * μ ≤ V.val (polyCoeff α j))) := by
-  intro K _ V d α hne hs
-  have LB := lb_481106 V d α hne hs
-  have EX := ex_481106 V d α hne hs
-  refine ⟨eval_481106 d α, pc_zero_481106 α, fun j hj hc => LB j hj hc, EX, ?_⟩
-  intro μ
-  dsimp only
-  set w : Fin d → ℤ := fun t => V.val (α t) with hw
-  set j₁ := (Finset.univ.filter (fun t : Fin d => V.val (α t) < μ)).card with hj₁
-  set j₂ := (Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ)).card with hj₂
-  have D1 : ∀ t : Fin d, V.val (α t) < μ ↔ t.1 < j₁ :=
-    down_481106 _ (fun t₁ t₂ h h2 => lt_of_le_of_lt (hs t₁ t₂ h) h2)
-  have D2 : ∀ t : Fin d, V.val (α t) ≤ μ ↔ t.1 < j₂ :=
-    down_481106 _ (fun t₁ t₂ h h2 => le_trans (hs t₁ t₂ h) h2)
-  have h12 : j₁ ≤ j₂ := Finset.card_le_card (fun t ht => by
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢; exact le_of_lt ht)
-  have h2d : j₂ ≤ d := by
-    have := Finset.card_filter_le (Finset.univ : Finset (Fin d)) (fun t : Fin d => V.val (α t) ≤ μ)
-    simpa using this
-  have h1d : j₁ ≤ d := le_trans h12 h2d
-  have hcard : j₂ - j₁ = (Finset.univ.filter (fun t : Fin d => V.val (α t) = μ)).card := by
-    have := Finset.card_filter_add_card_filter_not (s := Finset.univ.filter
-      (fun t : Fin d => V.val (α t) ≤ μ)) (fun t : Fin d => V.val (α t) < μ)
-    rw [Finset.filter_filter, Finset.filter_filter] at this
-    have e1 : Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ ∧ V.val (α t) < μ) =
-        Finset.univ.filter (fun t : Fin d => V.val (α t) < μ) := by
-      apply Finset.filter_congr; intro t _; constructor
-      · exact fun h => h.2
-      · exact fun h => ⟨le_of_lt h, h⟩
-    have e2 : Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ ∧ ¬ V.val (α t) < μ) =
-        Finset.univ.filter (fun t : Fin d => V.val (α t) = μ) := by
-      apply Finset.filter_congr; intro t _; omega
-    rw [e1, e2] at this
-    omega
-  have B1 : j₁ = 0 ∨ j₁ = d ∨
-      ∃ (h1 : j₁ - 1 < d) (h2 : j₁ < d), V.val (α ⟨j₁ - 1, h1⟩) < V.val (α ⟨j₁, h2⟩) := by
-    by_cases a : j₁ = 0
-    · exact Or.inl a
-    by_cases b : j₁ = d
-    · exact Or.inr (Or.inl b)
-    refine Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)
-    have x1 := (D1 ⟨j₁ - 1, by omega⟩).mpr (by simp; omega)
-    have x2 : ¬ V.val (α ⟨j₁, by omega⟩) < μ := fun h => by
-      have := (D1 _).mp h; simp at this
-    omega
-  have B2 : j₂ = 0 ∨ j₂ = d ∨
-      ∃ (h1 : j₂ - 1 < d) (h2 : j₂ < d), V.val (α ⟨j₂ - 1, h1⟩) < V.val (α ⟨j₂, h2⟩) := by
-    by_cases a : j₂ = 0
-    · exact Or.inl a
-    by_cases b : j₂ = d
-    · exact Or.inr (Or.inl b)
-    refine Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)
-    have x1 := (D2 ⟨j₂ - 1, by omega⟩).mpr (by simp; omega)
-    have x2 : ¬ V.val (α ⟨j₂, by omega⟩) ≤ μ := fun h => by
-      have := (D2 _).mp h; simp at this
-    omega
-  obtain ⟨c1, v1⟩ := EX j₁ h1d B1
-  obtain ⟨c2, v2⟩ := EX j₂ h2d B2
-  refine ⟨h12, h2d, hcard, c1, c2, ?_, ?_⟩
-  · rw [v1, v2]
-    show ssum w j₂ - ssum w j₁ = _
-    rw [ssum, ssum, ← Finset.sum_sub_distrib]
-    have : ∀ t : Fin d, ((if t.1 < j₂ then w t else 0) - (if t.1 < j₁ then w t else 0)) =
-        (if t.1 < j₂ ∧ ¬ t.1 < j₁ then μ else 0) := by
-      intro t
-      have a1 := D1 t; have a2 := D2 t
-      simp only [hw] at a1 a2 ⊢
-      split_ifs <;> omega
-    rw [Finset.sum_congr rfl (fun t _ => this t), Finset.sum_ite, Finset.sum_const_zero,
-      add_zero, Finset.sum_const, nsmul_eq_mul]
-    congr 2
-    rw [hcard]
-    apply congrArg
-    apply Finset.filter_congr
-    intro t _
-    have a1 := D1 t; have a2 := D2 t
-    omega
-  · intro j hj hc
-    have hl := LB j hj hc
-    rw [v1]
-    show ssum w j₁ + ((j : ℤ) - (j₁ : ℤ)) * μ ≤ _
-    refine le_trans ?_ hl
-    show _ ≤ ssum w j
-    have hj1 := ssum_const_481106 (d := d) μ j hj
-    have hj2 := ssum_const_481106 (d := d) μ j₁ h1d
-    have key : ssum w j - ssum w j₁ ≥ ssum (fun _ : Fin d => μ) j - ssum (fun _ : Fin d => μ) j₁ := by
-      rw [ssum, ssum, ssum, ssum, ← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
-      apply Finset.sum_le_sum
-      intro t _
-      have a1 := D1 t
-      simp only [hw] at a1 ⊢
-      split_ifs <;> omega
-    rw [hj1, hj2] at key
-    linarith
-
-theorem part3b_481106 : ∀ {K : Type} [Field K] (V : NonArchVal K) (p : ℕ) (α : K),
-      2 ≤ p → (∀ x : K, (p : K) * x = 0) → α ≠ 0 →
-      polyCoeff (fun _ : Fin p => α) 0 = 1 ∧
-      polyCoeff (fun _ : Fin p => α) p ≠ 0 ∧
-      V.val (polyCoeff (fun _ : Fin p => α) p) = (p : ℤ) * V.val α := by
-  intro K _ V p α _ _ hα
-  obtain ⟨c, v⟩ := ex_481106 V p (fun _ : Fin p => α) (fun _ => hα) (fun _ _ _ => le_rfl) p le_rfl
-    (Or.inr (Or.inl rfl))
-  refine ⟨pc_zero_481106 _, c, ?_⟩
-  rw [v]
-  exact ssum_const_481106 (d := p) (V.val α) p le_rfl
-
 end OMA.S_mo_481106
 
-theorem OMA.solution : type_of% @OMA.S_mo_481106.main :=
-  ⟨OMA.S_mo_481106.part1_481106, OMA.S_mo_481106.part2_481106, OMA.S_mo_481106.part3a_481106,
-    OMA.S_mo_481106.part3b_481106⟩
-
+open OMA.S_mo_481106 in
+set_option maxHeartbeats 3400000 in
+theorem OMA.solution : type_of% @OMA.S_mo_481106.main := by
+  refine ⟨?_,?_,?_,?_⟩
+  · classical
+    intro K _ V a d r h0 hev
+    have hr : r ≠ 0 := by
+      rintro rfl
+      rw [polyEval, Fin.sum_univ_succ] at hev
+      simp [h0] at hev
+    refine ⟨hr, ?_⟩
+    set T := Finset.univ.filter (fun j : Fin (d + 1) => a j.1 ≠ 0) with hT
+    have hTne : T.Nonempty := ⟨0, by simp [hT, h0]⟩
+    obtain ⟨j₁, hj₁T, hmin⟩ := Finset.exists_min_image T
+      (fun j : Fin (d + 1) => V.val (a j.1) + (j.1 : ℤ) * V.val r) hTne
+    have ha1 : a j₁.1 ≠ 0 := by simpa [hT] using hj₁T
+    by_contra hcon
+    push Not at hcon
+    have hcon' : ∀ j₂ : Fin (d + 1), j₂ ≠ j₁ → a j₂.1 ≠ 0 →
+        V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r < V.val (a j₂.1) + (j₂.1 : ℤ) * V.val r := by
+      intro j₂ hne ha2
+      have hle := hmin j₂ (by simp [hT, ha2])
+      rcases lt_or_eq_of_le hle with h | h
+      · exact h
+      · exfalso
+        obtain ⟨j, hj, hlt⟩ := hcon j₁ j₂ (Ne.symm hne) ha1 ha2 h
+        have := hmin j (by simp [hT, hj])
+        omega
+    set M := V.val (a j₁.1) + (j₁.1 : ℤ) * V.val r
+    have hx : a j₁.1 * r ^ j₁.1 ≠ 0 := mul_ne_zero ha1 (pow_ne_zero _ hr)
+    have hxv : V.val (a j₁.1 * r ^ j₁.1) = M := by
+      rw [V.val_mul _ _ ha1 (pow_ne_zero _ hr), v_pow_481106 V r hr]
+    have hrest : Big V M (∑ j ∈ Finset.univ.erase j₁, a j.1 * r ^ j.1) := by
+      apply big_sum_481106
+      intro j hj
+      have hne : j ≠ j₁ := Finset.ne_of_mem_erase hj
+      intro h
+      have ha2 : a j.1 ≠ 0 := left_ne_zero_of_mul h
+      rw [V.val_mul _ _ ha2 (pow_ne_zero _ hr), v_pow_481106 V r hr]
+      exact hcon' j hne ha2
+    have := (strict_481106 V M _ _ hx hxv hrest).1
+    apply this
+    rw [Finset.add_sum_erase _ (fun j : Fin (d + 1) => a j.1 * r ^ j.1) (Finset.mem_univ j₁)]
+    exact hev
+  · intro K _ V d α hne hs
+    have LB := lb_481106 V d α hne hs
+    have EX := ex_481106 V d α hne hs
+    refine ⟨eval_481106 d α, pc_zero_481106 α, fun j hj hc => LB j hj hc, EX, ?_⟩
+    intro μ
+    dsimp only
+    set w : Fin d → ℤ := fun t => V.val (α t) with hw
+    set j₁ := (Finset.univ.filter (fun t : Fin d => V.val (α t) < μ)).card with hj₁
+    set j₂ := (Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ)).card with hj₂
+    have D1 : ∀ t : Fin d, V.val (α t) < μ ↔ t.1 < j₁ :=
+      down_481106 _ (fun t₁ t₂ h h2 => lt_of_le_of_lt (hs t₁ t₂ h) h2)
+    have D2 : ∀ t : Fin d, V.val (α t) ≤ μ ↔ t.1 < j₂ :=
+      down_481106 _ (fun t₁ t₂ h h2 => le_trans (hs t₁ t₂ h) h2)
+    have h12 : j₁ ≤ j₂ := Finset.card_le_card (fun t ht => by
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at ht ⊢; exact le_of_lt ht)
+    have h2d : j₂ ≤ d := by
+      have := Finset.card_filter_le (Finset.univ : Finset (Fin d)) (fun t : Fin d => V.val (α t) ≤ μ)
+      simpa using this
+    have h1d : j₁ ≤ d := le_trans h12 h2d
+    have hcard : j₂ - j₁ = (Finset.univ.filter (fun t : Fin d => V.val (α t) = μ)).card := by
+      have := Finset.card_filter_add_card_filter_not (s := Finset.univ.filter
+        (fun t : Fin d => V.val (α t) ≤ μ)) (fun t : Fin d => V.val (α t) < μ)
+      rw [Finset.filter_filter, Finset.filter_filter] at this
+      have e1 : Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ ∧ V.val (α t) < μ) =
+          Finset.univ.filter (fun t : Fin d => V.val (α t) < μ) := by
+        apply Finset.filter_congr; intro t _; constructor
+        · exact fun h => h.2
+        · exact fun h => ⟨le_of_lt h, h⟩
+      have e2 : Finset.univ.filter (fun t : Fin d => V.val (α t) ≤ μ ∧ ¬ V.val (α t) < μ) =
+          Finset.univ.filter (fun t : Fin d => V.val (α t) = μ) := by
+        apply Finset.filter_congr; intro t _; omega
+      rw [e1, e2] at this
+      omega
+    have B1 : j₁ = 0 ∨ j₁ = d ∨
+        ∃ (h1 : j₁ - 1 < d) (h2 : j₁ < d), V.val (α ⟨j₁ - 1, h1⟩) < V.val (α ⟨j₁, h2⟩) := by
+      by_cases a : j₁ = 0
+      · exact Or.inl a
+      by_cases b : j₁ = d
+      · exact Or.inr (Or.inl b)
+      refine Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)
+      have x1 := (D1 ⟨j₁ - 1, by omega⟩).mpr (by simp; omega)
+      have x2 : ¬ V.val (α ⟨j₁, by omega⟩) < μ := fun h => by
+        have := (D1 _).mp h; simp at this
+      omega
+    have B2 : j₂ = 0 ∨ j₂ = d ∨
+        ∃ (h1 : j₂ - 1 < d) (h2 : j₂ < d), V.val (α ⟨j₂ - 1, h1⟩) < V.val (α ⟨j₂, h2⟩) := by
+      by_cases a : j₂ = 0
+      · exact Or.inl a
+      by_cases b : j₂ = d
+      · exact Or.inr (Or.inl b)
+      refine Or.inr (Or.inr ⟨by omega, by omega, ?_⟩)
+      have x1 := (D2 ⟨j₂ - 1, by omega⟩).mpr (by simp; omega)
+      have x2 : ¬ V.val (α ⟨j₂, by omega⟩) ≤ μ := fun h => by
+        have := (D2 _).mp h; simp at this
+      omega
+    obtain ⟨c1, v1⟩ := EX j₁ h1d B1
+    obtain ⟨c2, v2⟩ := EX j₂ h2d B2
+    refine ⟨h12, h2d, hcard, c1, c2, ?_, ?_⟩
+    · rw [v1, v2]
+      show ssum w j₂ - ssum w j₁ = _
+      rw [ssum, ssum, ← Finset.sum_sub_distrib]
+      have : ∀ t : Fin d, ((if t.1 < j₂ then w t else 0) - (if t.1 < j₁ then w t else 0)) =
+          (if t.1 < j₂ ∧ ¬ t.1 < j₁ then μ else 0) := by
+        intro t
+        have a1 := D1 t; have a2 := D2 t
+        simp only [hw] at a1 a2 ⊢
+        split_ifs <;> omega
+      rw [Finset.sum_congr rfl (fun t _ => this t), Finset.sum_ite, Finset.sum_const_zero,
+        add_zero, Finset.sum_const, nsmul_eq_mul]
+      congr 2
+      rw [hcard]
+      apply congrArg
+      apply Finset.filter_congr
+      intro t _
+      have a1 := D1 t; have a2 := D2 t
+      omega
+    · intro j hj hc
+      have hl := LB j hj hc
+      rw [v1]
+      show ssum w j₁ + ((j : ℤ) - (j₁ : ℤ)) * μ ≤ _
+      refine le_trans ?_ hl
+      show _ ≤ ssum w j
+      have hj1 := ssum_const_481106 (d := d) μ j hj
+      have hj2 := ssum_const_481106 (d := d) μ j₁ h1d
+      have key : ssum w j - ssum w j₁ ≥ ssum (fun _ : Fin d => μ) j - ssum (fun _ : Fin d => μ) j₁ := by
+        rw [ssum, ssum, ssum, ssum, ← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
+        apply Finset.sum_le_sum
+        intro t _
+        have a1 := D1 t
+        simp only [hw] at a1 ⊢
+        split_ifs <;> omega
+      rw [hj1, hj2] at key
+      linarith
+  · intro K _ V u m h0 hu N x hx
+    rw [polyEval, Fin.sum_univ_succ]
+    simp only [Fin.val_zero, pow_zero, h0, mul_one, Fin.val_succ]
+    apply strict_481106 V 0 1 _ one_ne_zero (v_one_481106 V)
+    apply big_sum_481106
+    intro j _
+    intro h
+    have hu0 : u (j.1 + 1) ≠ 0 := left_ne_zero_of_mul h
+    have hx0 : x ≠ 0 := by
+      intro hx0; subst hx0; simp at h
+    rw [V.val_mul _ _ hu0 (pow_ne_zero _ hx0), v_pow_481106 V x hx0]
+    have h1 := hu (j.1 + 1) (by omega) hu0
+    rcases hx with hx | hx
+    · exact absurd hx hx0
+    · have : ((j.1 + 1 : ℕ) : ℤ) * (-m) ≤ ((j.1 + 1 : ℕ) : ℤ) * V.val x :=
+        mul_le_mul_of_nonneg_left hx (by positivity)
+      push_cast at h1 this ⊢
+      nlinarith
+  · intro K _ V p α _ _ hα
+    obtain ⟨c, v⟩ := ex_481106 V p (fun _ : Fin p => α) (fun _ => hα) (fun _ _ _ => le_rfl) p le_rfl
+      (Or.inr (Or.inl rfl))
+    refine ⟨pc_zero_481106 _, c, ?_⟩
+    rw [v]
+    exact ssum_const_481106 (d := p) (V.val α) p le_rfl

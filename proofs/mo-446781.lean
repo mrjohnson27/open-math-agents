@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_446781
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/f335a57c901238dc1df35b3db6fa876b4d8ed7e2/proofs/mo-446781.lean (via LTS Wiki)
+-- MathOverflow 446781, Dirac cohomology in degrees zero and one.
+-- Shortened from the original merged proof, retaining its graph equivalences.
+
 section
 open OMA.S_mo_446781
 
@@ -14,42 +18,6 @@ variable {A : Type} [CommRing A] [Algebra ℝ A]
 lemma smul_lie' (X Z : VF A) (a : A) : ⁅a • X, Z⁆ = a • ⁅X, Z⁆ - Z a • X := by
   ext f; simp only [Derivation.commutator_apply, Derivation.sub_apply, Derivation.smul_apply,
     smul_eq_mul, Derivation.leibniz]; ring
-
-lemma dorf_smul_right (u v : E A) (a : A) : dorf u (a • v) = a • dorf u v + (u.1 a) • v := by
-  refine Prod.ext ?_ ?_ <;> ext <;>
-    simp only [dorf, Prod.smul_fst, Prod.smul_snd, Prod.fst_add, Prod.snd_add,
-      Derivation.commutator_apply, Derivation.add_apply, Derivation.smul_apply, smul_eq_mul,
-      Derivation.leibniz, LinearMap.sub_apply, LinearMap.add_apply, LinearMap.smul_apply,
-      lieForm_app, contrD_app, smul_lie', map_sub, map_smul] <;> ring
-
-lemma dorf_skew (u v : E A) : dorf u v + dorf v u = ((0 : VF A), d (pair u v)) := by
-  refine Prod.ext ?_ ?_
-  · simp only [dorf, Prod.fst_add]
-    rw [← lie_skew]; abel
-  · ext Z
-    simp only [dorf, pair, Prod.snd_add, LinearMap.sub_apply, d_app,
-      LinearMap.add_apply, lieForm_app, contrD_app, map_add]
-    ring
-
-lemma dorf_jac (u v w : E A) :
-    dorf u (dorf v w) = dorf (dorf u v) w + dorf v (dorf u w) := by
-  refine Prod.ext ?_ ?_
-  · simp only [dorf, Prod.fst_add]
-    exact leibniz_lie _ _ _
-  · ext Z
-    simp only [dorf, Prod.snd_add, LinearMap.sub_apply, LinearMap.add_apply, lieForm_app,
-      contrD_app, map_sub, lie_lie, Derivation.commutator_apply]
-    ring
-
-lemma B1_le (L : Submodule A (E A)) : B1 L ≤ Z1 L := by
-  rintro _ ⟨f, rfl⟩ u v w e
-  exact congrArg (fun x : E A => x.1 f) e
-
-lemma dorf_neg (L : Submodule A (E A)) (hL : IsDirac L) (u : E A) (hu : u ∈ L) (v : E A)
-    (hv : v ∈ L) : dorf u v = - dorf v u := by
-  have h := dorf_skew u v
-  rw [(hL.1 u).1 hu v hv, map_zero] at h
-  exact eq_neg_of_add_eq_zero_left h
 
 lemma mem_gf (w : VF A →ₗ[A] Form A) (u : E A) : u ∈ graphForm w ↔ u.2 = w u.1 :=
   ⟨by rintro ⟨X, rfl⟩; rfl, fun h => ⟨u.1, Prod.ext rfl h.symm⟩⟩
@@ -103,10 +71,16 @@ noncomputable def eForm (w : VF A →ₗ[A] Form A) (hD : IsDirac (graphForm w))
   left_inv φ := by ext ⟨_, X, rfl⟩; rfl
   right_inv a := rfl
 
-lemma pb_skew (p : Form A →ₗ[A] VF A) (hp : ∀ a b : Form A, b (p a) = - a (p b)) (f g : A) :
+section
+variable (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
+    (p : Form A →ₗ[A] VF A) (hp : ∀ a b : Form A, b (p a) = - a (p b))
+
+-- The extra hypotheses enter the graph and tensor identities, not the definition of gel.
+include hp in
+lemma pb_skew (f g : A) :
     pb p f g = - pb p g f := hp (d f) (d g)
 
-lemma dorf_exact (p : Form A →ₗ[A] VF A) (f g : A) :
+lemma dorf_exact (f g : A) :
     (dorf (p (d f), d f) (p (d g), d g)).2 = d (pb p f g) := by
   ext Z
   simp only [dorf, LinearMap.sub_apply, lieForm_app, contrD_app, d_app,
@@ -116,9 +90,8 @@ lemma dorf_exact (p : Form A →ₗ[A] VF A) (f g : A) :
 lemma d_mul (f g : A) : d (f * g) = f • d g + g • d f := by
   ext X; simp
 
-lemma pv_tensor (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
-    (p : Form A →ₗ[A] VF A) (hp : ∀ a b : Form A, b (p a) = - a (p b))
-    (X : VF A) (hX : X ∈ PoissonVF p) (a b : Form A) :
+include hs hp in
+lemma pv_tensor (X : VF A) (hX : X ∈ PoissonVF p) (a b : Form A) :
     X (a (p b)) - b ⁅p a, X⁆ + a ⁅p b, X⁆ = 0 := by
   have ha := Submodule.eq_top_iff'.1 hs a
   have hb := Submodule.eq_top_iff'.1 hs b
@@ -150,8 +123,8 @@ lemma pv_tensor (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
       Derivation.leibniz] at *
     linear_combination c * hx + X c * h3
 
-lemma gb_dirac (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
-    (p : Form A →ₗ[A] VF A) (hp : ∀ a b : Form A, b (p a) = - a (p b)) :
+include hs hp in
+lemma gb_dirac :
     IsDirac (graphBiv p) ↔
       ∀ f g h, pb p f (pb p g h) + pb p g (pb p h f) + pb p h (pb p f g) = 0 := by
   have h3 : ∀ k x, p x k = -x (p (d k)) := fun k x => hp x (d k)
@@ -184,17 +157,15 @@ lemma gb_dirac (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
       linear_combination this
 
 /-- The element of the graph attached to a one form. -/
-def gel (p : Form A →ₗ[A] VF A) : Form A →ₗ[A] graphBiv p :=
+def gel : Form A →ₗ[A] graphBiv p :=
   (p.prod LinearMap.id).rangeRestrict
 
-lemma gel_ext (hs : Submodule.span A (Set.range (d (A := A))) = ⊤) (p : Form A →ₗ[A] VF A)
-    (φ ψ : graphBiv p →ₗ[A] A) (h : ∀ f, φ (gel p (d f)) = ψ (gel p (d f))) : φ = ψ :=
+include hs in
+lemma gel_ext (φ ψ : graphBiv p →ₗ[A] A) (h : ∀ f, φ (gel p (d f)) = ψ (gel p (d f))) : φ = ψ :=
   (LinearMap.cancel_right (g := gel p) fun u =>
     ⟨_, Subtype.ext (Prod.ext ((mem_gb p _).1 u.2).symm rfl)⟩).1 (LinearMap.ext_on_range hs h)
 
-noncomputable def eBiv (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
-    (p : Form A →ₗ[A] VF A) (hp : ∀ a b : Form A, b (p a) = - a (p b))
-    (hD : IsDirac (graphBiv p)) :
+noncomputable def eBiv (hD : IsDirac (graphBiv p)) :
     Z1 (graphBiv p) ≃ₗ[ℝ] PoissonVF p where
   toFun φ := ⟨Derivation.mk' (((φ : graphBiv p →ₗ[A] A).comp (gel p)).restrictScalars ℝ ∘ₗ d)
       fun f g => by simp [d_mul], fun f g => by
@@ -216,11 +187,42 @@ noncomputable def eBiv (hs : Submodule.span A (Set.range (d (A := A))) = ⊤)
   left_inv φ := Subtype.ext (gel_ext hs p _ _ fun _ => rfl)
   right_inv X := rfl
 
+end
+
 theorem OMA.solution : type_of% @OMA.S_mo_446781.main := by
   intro A _ _
-  refine ⟨fun L hL => ⟨dorf_neg L hL, fun u _ v _ a => dorf_smul_right u v a,
-    fun u _ v _ w _ => dorf_jac u v w, B1_le L⟩, fun w hw => ⟨gf_dirac w hw, fun hc => ⟨?_, ?_⟩⟩,
+  refine ⟨?_, fun w hw => ⟨gf_dirac w hw, fun hc => ⟨?_, ?_⟩⟩,
     fun hs p hp => ⟨gb_dirac hs p hp, fun hD => ?_⟩⟩
+  -- Prove the four bracket and differential laws in the same context.
+  · intro L hL
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro u hu v hv
+      rw [eq_neg_iff_add_eq_zero]
+      refine Prod.ext ?_ ?_
+      · simp only [dorf, Prod.fst_add, Prod.fst_zero]
+        rw [← lie_skew]; abel
+      · ext Z
+        have h := congrArg (fun a : A => Z a) ((hL.1 u).1 hu v hv)
+        simp only [dorf, pair, Prod.snd_add, Prod.snd_zero, LinearMap.sub_apply,
+          LinearMap.add_apply, LinearMap.zero_apply, lieForm_app, contrD_app, map_add,
+          map_zero] at h ⊢
+        linear_combination h
+    · intro u _ v _ a
+      refine Prod.ext ?_ ?_ <;> ext <;>
+        simp only [dorf, Prod.smul_fst, Prod.smul_snd, Prod.fst_add, Prod.snd_add,
+          Derivation.commutator_apply, Derivation.add_apply, Derivation.smul_apply, smul_eq_mul,
+          Derivation.leibniz, LinearMap.sub_apply, LinearMap.add_apply, LinearMap.smul_apply,
+          lieForm_app, contrD_app, smul_lie', map_sub, map_smul] <;> ring
+    · intro u _ v _ w _
+      refine Prod.ext ?_ ?_
+      · simp only [dorf, Prod.fst_add]
+        exact leibniz_lie _ _ _
+      · ext Z
+        simp only [dorf, Prod.snd_add, LinearMap.sub_apply, LinearMap.add_apply, lieForm_app,
+          contrD_app, map_sub, lie_lie, Derivation.commutator_apply]
+        ring
+    · rintro _ ⟨f, rfl⟩ u v w e
+      exact congrArg (fun x : E A => x.1 f) e
   · ext f
     exact ⟨fun h => LinearMap.ext fun X => h (X, w X) ⟨X, rfl⟩,
       fun h u _ => DFunLike.congr_fun h u.1⟩

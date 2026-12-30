@@ -7,10 +7,6 @@ noncomputable section
 
 variable {ι M : Type} [AddCommGroup M]
 
-lemma prepend_single (i : ι) (w : List ι) (m : M) :
-    prepend i (Finsupp.single w m) = Finsupp.single (i :: w) m := by
-  simp [prepend, Finsupp.embDomain_single]
-
 def dHom (act : ι → M →+ M) : List ι → (M →+ (List ι →₀ M))
   | [] => 0
   | i :: w => (Finsupp.singleAddHom w).comp (act i) - (prepend i).comp (dHom act w)
@@ -48,43 +44,26 @@ lemma loday0 {k : Type} [Field k] [Module k M] (act : ι → M →+ M) :
     rw [lodayBoundary, face0, loday0 act s (p ++ [j]) m, prependList_append, differential,
       map_sub]
 
-lemma mapRange_prepend (f : M →+ M) (j : ι) :
-    (Finsupp.mapRange.addMonoidHom f).comp (prepend j)
-      = (prepend j).comp (Finsupp.mapRange.addMonoidHom f) := by
-  apply Finsupp.addHom_ext
-  intro w m
-  simp [prepend_single]
-
 lemma diff_act (act : ι → M →+ M) (hc : ∀ i j m, act i (act j m) = act j (act i m)) (i : ι) :
     ∀ (w : List ι) (m : M), differential act w (act i m)
       = Finsupp.mapRange.addMonoidHom (act i) (differential act w m)
   | [], m => by simp [differential]
   | j :: w, m => by
     rw [differential, differential, diff_act act hc i w m, map_sub, hc]
-    have := DFunLike.congr_fun (mapRange_prepend (act i) j) (differential act w m)
-    simp only [AddMonoidHom.comp_apply] at this
-    rw [this]
-    simp
+    simp [prepend,Finsupp.embDomain_mapRange]
 
 lemma homotopy (act : ι → M →+ M) (i : ι) :
     (DD act).comp (prepend i) + (prepend i).comp (DD act) = Finsupp.mapRange.addMonoidHom (act i) := by
   apply Finsupp.addHom_ext
   intro w m
-  simp [prepend_single, DD_single, differential]
+  simp [prepend,Finsupp.embDomain_single, DD_single, differential]
 
-lemma DD_sq (act : ι → M →+ M) (hc : ∀ i j m, act i (act j m) = act j (act i m)) :
-    ∀ (w : List ι) (m : M), DD act (DD act (Finsupp.single w m)) = 0
-  | [], m => by simp [DD_single, differential]
-  | i :: w, m => by
-    have h1 := DFunLike.congr_fun (homotopy act i) (differential act w m)
-    simp only [AddMonoidHom.add_apply, AddMonoidHom.comp_apply] at h1
-    have h2 := DD_sq act hc w m
-    rw [DD_single] at h2
-    rw [h2, map_zero, add_zero] at h1
-    rw [DD_single, differential, map_sub, h1, DD_single, diff_act act hc i w m]
-    simp
+end
+end OMA.H165691
 
-theorem X : type_of% @OMA.S_mo_165691.main := by
+open OMA.H165691 OMA.S_mo_165691 in
+set_option maxHeartbeats 650000 in
+theorem OMA.solution : type_of% @OMA.S_mo_165691.main := by
   intro k ι M _ _ _ action comm act
   have hc : ∀ i j m, act i (act j m) = act j (act i m) := fun i j m => comm i j m
   refine ⟨DD act, fun w m => DD_single act w m, fun w m => ?_, fun z => ?_, fun i z => ?_⟩
@@ -92,11 +71,14 @@ theorem X : type_of% @OMA.S_mo_165691.main := by
   · have : (DD act).comp (DD act) = 0 := by
       apply Finsupp.addHom_ext
       intro w m
-      simpa using DD_sq act hc w m
+      change DD act (DD act (Finsupp.single w m)) = 0
+      rw [DD_single]
+      induction w with
+      | nil => simp [differential]
+      | cons i w ih =>
+        have h := DFunLike.congr_fun (homotopy act i) (differential act w m)
+        simp only [AddMonoidHom.add_apply,AddMonoidHom.comp_apply,ih,map_zero,add_zero] at h
+        rw [differential,map_sub,h,DD_single,diff_act act hc]
+        simp
     exact DFunLike.congr_fun this z
-  · have := DFunLike.congr_fun (homotopy act i) z
-    simpa using this
-end
-end OMA.H165691
-
-theorem OMA.solution : type_of% @OMA.S_mo_165691.main := OMA.H165691.X
+  · exact DFunLike.congr_fun (homotopy act i) z

@@ -33,22 +33,12 @@ theorem FZ_symm : ∀ x y z, FZ x y z = FZ z y x := by decide
 
 noncomputable def f (x y z : ℝ) : ℝ := (FZ (cell x) (cell y) (cell z) : ℝ)
 
+set_option maxHeartbeats 800000 in
 theorem cell_pre (i : Fin 4) :
     cell ⁻¹' {i} ∩ Ico (0 : ℝ) 1 = Ico ((i : ℝ) / 4) ((i : ℝ) / 4 + 1 / 4) := by
   ext x
   simp only [mem_inter_iff, mem_preimage, mem_singleton_iff, mem_Ico, cell]
-  constructor
-  · rintro ⟨hc, h0, h1⟩
-    split_ifs at hc with ha hb hc' <;> subst hc <;> norm_num <;> constructor <;> linarith
-  · rintro ⟨h0, h1⟩
-    have hi : (i : ℝ) ≤ 3 := by exact_mod_cast Nat.le_of_lt_succ i.isLt
-    have hi0 : (0 : ℝ) ≤ i := by positivity
-    refine ⟨?_, by linarith, by linarith⟩
-    fin_cases i
-    · norm_num at h0 h1; rw [if_pos (by linarith)]; rfl
-    · norm_num at h0 h1; rw [if_neg (by linarith), if_pos (by linarith)]; rfl
-    · norm_num at h0 h1; rw [if_neg (by linarith), if_neg (by linarith), if_pos (by linarith)]; rfl
-    · norm_num at h0 h1; rw [if_neg (by linarith), if_neg (by linarith), if_neg (by linarith)]; rfl
+  fin_cases i <;> norm_num <;> split_ifs <;> norm_num <;> grind
 
 theorem vol_cell (i : Fin 4) : volume (cell ⁻¹' {i} ∩ Ico (0 : ℝ) 1) = ENNReal.ofReal (1 / 4) := by
   rw [cell_pre, Real.volume_Ico]
@@ -86,18 +76,15 @@ theorem value :
       ext v
       simp only [mem_inter_iff, mem_preimage, mem_singleton_iff, Q', mem_univ_pi, cellv,
         funext_iff]
-      constructor
-      · rintro ⟨h1, h2⟩ i; exact ⟨h1 i, h2 i⟩
-      · intro h; exact ⟨fun i => (h i).1, fun i => (h i).2⟩
+      exact forall_and.symm
     rw [hset, volume_pi_pi]
     simp only [vol_cell, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
     rw [← ENNReal.ofReal_pow (by norm_num), ENNReal.toReal_ofReal (by norm_num)]
     norm_num
   simp only [hmeas, smul_eq_mul]
   rw [← Finset.mul_sum]
-  have : (∑ k : Fin 5 → Fin 4, ((G k : ℤ) : ℝ)) = -376 := by
-    rw [← Int.cast_sum, sum_G]; norm_num
-  rw [this]; norm_num
+  rw [← Int.cast_sum,sum_G]
+  norm_num
 
 end OMA.P_mo_413150
 

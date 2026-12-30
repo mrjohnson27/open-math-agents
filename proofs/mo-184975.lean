@@ -43,8 +43,7 @@ lemma deriv1 (η r : ℝ) (h0 : 0 < r) (h1 : r < 1) :
 lemma deriv2 (η r : ℝ) (h0 : 0 < r) (h1 : r < 1) :
     HasDerivAt (radialSlope η) (radialCurvature η r) r := by
   have hp := L_pos h0 h1
-  have e : radialSlope η = fun x => -(radiusLog x ^ (-η)) / x := rfl
-  rw [e]
+  unfold radialSlope radialDensity
   refine ((((hL h0).rpow_const (p := -η) (Or.inl hp.ne')).neg).div (hasDerivAt_id r) h0.ne').congr_deriv ?_
   show _ = radiusLog r ^ (-η) * (1 - η / radiusLog r) / r^2
   rw [Real.rpow_sub_one hp.ne']
@@ -53,11 +52,7 @@ lemma deriv2 (η r : ℝ) (h0 : 0 < r) (h1 : r < 1) :
   ring
 
 lemma slope_neg (η r : ℝ) (h0 : 0 < r) (h1 : r < 1) : radialSlope η r < 0 := by
-  have hp := L_pos h0 h1
-  have : 0 < radialDensity η r := Real.rpow_pos_of_pos hp _
-  show -(radialDensity η r)/r < 0
-  have : 0 < radialDensity η r / r := div_pos this h0
-  rw [neg_div]; linarith
+  exact div_neg_of_neg_of_pos (neg_neg_of_pos (Real.rpow_pos_of_pos (L_pos h0 h1) _)) h0
 
 lemma anti (η : ℝ) : StrictAntiOn (radialPotential η) (Ioo 0 1) := by
   apply strictAntiOn_of_deriv_neg (convex_Ioo 0 1)
@@ -118,41 +113,23 @@ theorem OMA.solution : type_of% @OMA.S_mo_184975.main := by
   · intro η R r hη h0 hrR hR
     have hLr := L_pos h0 (by linarith : r < 1)
     have hLR := L_pos (by linarith : 0 < R) hR
-    have hLlt : radiusLog R < radiusLog r := by
-      unfold radiusLog; have := Real.log_lt_log h0 hrR; linarith
-    have hne : (1:ℝ) - η ≠ 0 := by intro h; linarith
-    have hprim : Tendsto (logPrimitive η) atTop (𝓝 0) := by
-      have e : logPrimitive η = fun s => s ^ (-(η-1)) / (1-η) := by
-        funext s; simp [logPrimitive, show η ≠ 1 by intro h; linarith]
-      rw [e]
-      simpa using (tendsto_rpow_neg_atTop (by linarith : 0 < η - 1)).div_const (1-η)
-    have h1 : Tendsto (radialPotential η) (𝓝[>] 0) (𝓝 0) := hprim.comp L_tendsto
-    have hRpos : 0 < radiusLog R ^ (1-η) := Real.rpow_pos_of_pos hLR _
-    have hφR : radialPotential η R = radiusLog R ^ (1-η) / (1-η) := by
-      simp [radialPotential, logPrimitive, show η ≠ 1 by intro h; linarith]
-    have hφr : radialPotential η r = radiusLog r ^ (1-η) / (1-η) := by
-      simp [radialPotential, logPrimitive, show η ≠ 1 by intro h; linarith]
-    have hden : (0:ℝ) - radialPotential η R ≠ 0 := by
-      rw [hφR]; intro h
-      have : radiusLog R ^ (1-η) / (1-η) = 0 := by linarith
-      rcases div_eq_zero_iff.mp this with h' | h'
-      · linarith
-      · exact hne h'
-    refine ⟨?_, ?_, ?_⟩
-    · have := (tendsto_const_nhds (x := radialPotential η r - radialPotential η R)).div
-        (h1.sub_const (radialPotential η R)) hden
-      have hv : (radialPotential η r - radialPotential η R) / (0 - radialPotential η R)
-          = 1-(radiusLog r/radiusLog R)^(1-η) := by
-        rw [hφR, hφr, Real.div_rpow hLr.le hLR.le]
-        exact alg _ _ _ hRpos.ne' hne
-      rw [hv] at this
-      exact this
-    · have : (radiusLog r / radiusLog R) ^ (1-η) < 1 :=
-        Real.rpow_lt_one_of_one_lt_of_neg ((one_lt_div hLR).mpr hLlt) (by linarith)
-      linarith
-    · have : 0 < (radiusLog r / radiusLog R) ^ (1-η) :=
-        Real.rpow_pos_of_pos (div_pos hLr hLR) _
-      linarith
+    have hLlt : radiusLog R < radiusLog r := neg_lt_neg (Real.log_lt_log h0 hrR)
+    have hne : 1-η ≠ 0 := sub_ne_zero.mpr hη.ne
+    have form (s : ℝ) : radialPotential η s = radiusLog s ^ (1-η) / (1-η) := by
+      simp [radialPotential, logPrimitive, hη.ne']
+    have h1 : Tendsto (radialPotential η) (𝓝[>] 0) (𝓝 0) := by
+      simpa [Function.comp_def,funext form] using
+        ((tendsto_rpow_neg_atTop (sub_pos.mpr hη)).comp L_tendsto).div_const (1-η)
+    have hRpos := Real.rpow_pos_of_pos hLR (1-η)
+    have hden : 0-radialPotential η R ≠ 0 := by
+      rw [zero_sub,form]; exact neg_ne_zero.mpr (div_ne_zero hRpos.ne' hne)
+    refine ⟨?_,sub_pos.mpr (Real.rpow_lt_one_of_one_lt_of_neg
+      ((one_lt_div hLR).mpr hLlt) (sub_neg.mpr hη)),
+      sub_lt_self _ (Real.rpow_pos_of_pos (div_pos hLr hLR) _)⟩
+    have h := (tendsto_const_nhds (x := radialPotential η r - radialPotential η R)).div
+      (h1.sub_const (radialPotential η R)) hden
+    rw [Real.div_rpow hLr.le hLR.le,←alg _ _ _ hRpos.ne' hne,←form,←form]
+    exact h
   · intro η
     have := (tendsto_const_nhds (x := (1:ℝ))).sub
       ((tendsto_const_nhds (x := η)).div_atTop L_tendsto)

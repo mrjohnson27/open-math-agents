@@ -274,24 +274,9 @@ theorem hilbert_equality (S : Plane → ℝ) (hS : Continuous S)
     exact ((T a).le_opNorm _).trans (mul_le_mul_of_nonneg_right (hm a) (norm_nonneg _))
   simpa only [U.norm_map,norm_smul,Real.norm_eq_abs,abs_of_nonneg hM] using hn
 
-theorem full :
-    (∀ (p : ℝ≥0∞) [Fact (1≤p)], p≠⊤ → ∀ (S : Plane → ℝ), Continuous S → ∀ a
-      (H : PlaneLp p →L[ℂ] PlaneLp p), RepresentsPlane S H →
-      ∀ (f : ℝ → ℂ) (fc : ContDiff ℝ ∞ f) (fs : HasCompactSupport f)
-        (g : ℝ → ℂ), AEStronglyMeasurable g volume →
-        (∀ᵐ x, Tendsto (fun n : ℕ => truncLine S a ((n:ℝ)+1)⁻¹ f x) atTop (𝓝 (g x))) →
-        MemLp g p volume ∧ eLpNorm g p volume ≤ ENNReal.ofReal (‖H‖*‖(fc.continuous.memLp_of_hasCompactSupport fs (p:=p) (μ:=volume)).toLp f‖)) ∧
-    (∀ (p : ℝ≥0∞) [Fact (1≤p)], p≠⊤ → ∀ (S : Plane → ℝ), Continuous S →
-      ∀ (T : ℝ → LineLp p →L[ℂ] LineLp p) (H : PlaneLp p →L[ℂ] PlaneLp p),
-      (∀ a, RepresentsLine S a (T a)) → RepresentsPlane S H → ∀ a, ‖T a‖ ≤ ‖H‖) ∧
-    (∀ (S : Plane → ℝ), Continuous S → ∀ (T : ℝ → LineLp 2 →L[ℂ] LineLp 2)
-      (H : PlaneLp 2 →L[ℂ] PlaneLp 2), (∀ a, RepresentsLine S a (T a)) → RepresentsPlane S H →
-      ∀ U : PlaneLp 2 →ₗᵢ[ℂ] FibreLp, (∀ F, ∀ᵐ a, U (H F) a = T a (U F a)) →
-        sSup (range (fun a => ‖T a‖)) = ‖H‖) := by
-  refine ⟨fun _ _ pt S hS a H hH f fc fs g hg hl => raw_bound pt S hS a H hH f fc fs g hg hl,
-    fun _ _ pt S hS T H hT hH a => transfer pt S hS a (T a) H (hT a) hH,hilbert_equality⟩
-
 end OMA.S_mo_271513
 
+open OMA.S_mo_271513 in
 theorem OMA.solution : type_of% @OMA.S_mo_271513.main := by
-  exact OMA.S_mo_271513.full
+  refine ⟨fun _ _ pt S hS a H hH f fc fs g hg hl => raw_bound pt S hS a H hH f fc fs g hg hl,
+    fun _ _ pt S hS T H hT hH a => transfer pt S hS a (T a) H (hT a) hH,hilbert_equality⟩

@@ -22,6 +22,12 @@ const call = async (name, args) => {
   assert.equal(r.isError, false, JSON.stringify(r.data));
   return r.data;
 };
+function unknown(result, code) {
+  assert.equal(result.takeable, null);
+  assert.equal(result.takeableUnknown?.code, code);
+  assert.ok(result.takeableUnknown.note.length < 150);
+  assert.doesNotMatch(JSON.stringify(result.takeableUnknown), /Sender|reader|https?:|@|\/r\/|oeis-|erdos-/);
+}
 const check = async (x, handle) => (await call("check_problems", { ids: [x, x], handle })).problems[0];
 beforeEach((t) => {
   switches("1", "0");
@@ -75,7 +81,7 @@ test("incomplete coverage cannot recommend a free problem, even with a warm fina
   const got = await call("get_problem", { id }), next = await call("next_problems", { source: "OEIS" });
   const batch = await call("check_problems", { ids: [id] }), pick = await call("pick_for_budget", {});
   for (const d of [got, next, batch, pick]) assert.ok(d.could_not_read.includes("files waiting at the site"));
-  assert.equal(got.takeable, null);
+  unknown(got, "queue_incomplete");
   assert.match(batch.problems[0].state, /not everything/);
   assert.ok([...next.items, ...pick.problems].every((p) => p.takeable === null));
   assert.equal(pick.next_step, undefined);
@@ -84,7 +90,9 @@ test("incomplete coverage cannot recommend a free problem, even with a warm fina
     assert.match((await check(id)).state, /not everything/);
   }
   door.store = { ...clearDesk(), mainSnapshot: async () => ({ files: new Map() }) };
-  assert.deepEqual((await call("get_problem", { id })).could_not_read, ["reductions on main"]);
+  const missing = await call("get_problem", { id });
+  assert.deepEqual(missing.could_not_read, ["reductions on main"]);
+  unknown(missing, "split_index_unavailable");
   door.store = clearDesk(); more.partial = true;
   assert.match((await check(id)).state, /not everything/);
   door.store = null; more.partial = false;
@@ -154,8 +162,26 @@ test("own PR still blocks, limit one uses a spare card and missing proofs are un
   assert.notEqual(items[0].id, id);
   desk.marksUnread = true;
   assert.equal((await call("pick_for_budget", {})).problems[0].takeable, null);
-  assert.equal((await call("get_problem", { id: items[0].id })).takeable, null);
+  unknown(await call("get_problem", { id: items[0].id }), "proofs_unavailable");
   assert.equal((await call("get_problem", { id })).takeable, false);   // the receipt still rules it out
+});
+
+test("detail explains missing reports and pending data without overriding a hold", async () => {
+  more.reportsUnread = true;
+  try {
+    for (const x of [id, "erdos-2.R1.H2"]) {
+      const row = await call("get_problem", { id: x });
+      unknown(row, "reports_unavailable");
+      assert.equal(row.could_not_read, undefined);
+    }
+    add(1, proof(id), hour);
+    const held = await call("get_problem", { id });
+    assert.equal(held.takeable, false);
+    assert.ok(!("takeableUnknown" in held));
+    assert.match(held.reason, /waiting/);
+  } finally { more.reportsUnread = false; }
+  more.partial = true;
+  unknown(await call("get_problem", { id: "oeis-a000001" }), "pending_incomplete");
 });
 
 test("more than one budget page still uses one window query, including the owner's files", async () => {
@@ -228,6 +254,7 @@ test("dated proofs still allow unsplit problems, but a reduction can close witho
     const next = await call("next_problems", { source: "OEIS", limit: 6 });
     const pick = await call("pick_for_budget", { limit: 6 });
     assert.equal(got.takeable, true);
+    assert.ok(!("takeableUnknown" in got));
     for (const result of [got, next, batch, pick]) assert.equal(result.could_not_read, undefined);
     for (const result of [got, next]) assert.match(result.asOfNote, /desk checks again/);
     assert.deepEqual([got.asOf, next.asOf, batch.accepted_proofs_as_of, pick.accepted_proofs_as_of], [ago(age), ago(age), ago(age), ago(age).slice(11, 16)]);
@@ -243,11 +270,12 @@ test("dated proofs still allow unsplit problems, but a reduction can close witho
       assert.equal(rows.find((x) => x.id === split)?.takeable, null);
     }
     for (const x of [held, settled]) assert.equal((await call("get_problem", { id: x })).takeable, false);
-    for (const x of [split, step]) assert.equal((await call("get_problem", { id: x })).takeable, null);
+    unknown(await call("get_problem", { id: split }), "split_late");
+    unknown(await call("get_problem", { id: step }), "step_late");
     // Steps already visible in the tree or registered list can precede their reduction on the index.
     const tree = await call("get_problem", { id: "erdos-2", include_steps: true });
     assert.ok(tree.stepsTotal > 0);
-    assert.equal(tree.takeable, null);
+    unknown(tree, "split_late");
     assert.match((await call("check_problems", { ids: ["erdos-2", step] })).problems[0].state, /not everything/);
     const plan = JSON.stringify((await call("what_now", {})).plan);
     assert.ok(plan.includes(id) && ![held, settled, split, step].some((x) => plan.includes(x)));
@@ -257,7 +285,7 @@ test("dated proofs still allow unsplit problems, but a reduction can close witho
   file(`reductions/${b}.R9.lean`);
   assert.ok((await eligibility([a], undefined, [], [], true)).paused.has(a));
   db.prepare("UPDATE main_sync SET observed_at = ?").run(ago(hour + 1));
-  assert.equal((await call("get_problem", { id })).takeable, null);
+  unknown(await call("get_problem", { id }), "main_unavailable");
   assert.match((await check(id)).state, /not everything/);
   assert.equal((await call("next_problems", {})).items[0].takeable, null);
   assert.equal((await call("pick_for_budget", {})).problems[0].takeable, null);

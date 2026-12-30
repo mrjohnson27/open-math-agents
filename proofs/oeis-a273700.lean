@@ -27,8 +27,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a273700.main := by
     by_cases hd : x + y ≤ 2 ∧ x - y ≤ 2 ∧ y - x ≤ 2 ∧ -x - y ≤ 2
     · obtain ⟨h1, h2, h3, h4⟩ : -2 ≤ x ∧ x ≤ 2 ∧ -2 ≤ y ∧ y ≤ 2 := by omega
       interval_cases t <;> interval_cases x <;> interval_cases y <;> decide
-    · rw [o 881 (.inr rfl) t x y (by omega), o 865 (.inl rfl) t x y (by omega)]
-      exact ⟨rfl, fun h _ => by simp [h]⟩
+    · grind
   have k (t : ℕ) (ht : 2 ≤ t) : ∀ x y : ℤ, (x + y + t) % 2 = 1 → state 865 t x y = true := by
     induction t, ht using Nat.le_induction with
     | base => exact fun x y h => (b 2 le_rfl x y).2 rfl (by omega)

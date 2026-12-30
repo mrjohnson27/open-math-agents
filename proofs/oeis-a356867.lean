@@ -4,8 +4,7 @@ namespace OMA.S_oeis_a356867
 
 abbrev remIndex (n : ℕ) := n - 3 ^ Nat.log 3 n
 
-lemma rem_lt {n : ℕ} (hn : 0 < n) : remIndex n < n := by
-  exact Nat.sub_lt hn (pow_pos (by decide) _)
+lemma rem_lt {n : ℕ} (hn : 0 < n) : remIndex n < n := by grind
 
 lemma eq_power {n : ℕ} (hn : 0 < n) (h : remIndex n = 0) : n = 3 ^ Nat.log 3 n := by
   have := Nat.pow_log_le_self 3 hn.ne'
@@ -25,10 +24,8 @@ lemma choices_congr {f g : ℕ → ℕ} {n : ℕ} (hn : 0 < n)
   ext x
   simp only [choices, Set.mem_ofPred_eq, h _ (rem_lt hn)]
   constructor
-  · rintro ⟨hp, hf⟩
-    exact ⟨hp, fun i hi hin => h i hin ▸ hf i hi hin⟩
-  · rintro ⟨hp, hg⟩
-    exact ⟨hp, fun i hi hin => (h i hin).symm ▸ hg i hi hin⟩
+  · grind
+  · grind
 
 lemma next_exists (g : ℕ → ℕ) (hg : ∀ i, 0 < g i) (n : ℕ) :
     ∃ x : {v : ℕ // 0 < v}, 0 < n → stepRule g n x.val := by
@@ -56,11 +53,7 @@ lemma rule_exists : ∃ f : ℕ → ℕ, Rule f := by
   let V := {v : ℕ // 0 < v}
   let prev (n : ℕ) (g : (i : ℕ) → i < n → V) (i : ℕ) : ℕ :=
     if h : i < n then (g i h).val else 1
-  have pos (n : ℕ) (g : (i : ℕ) → i < n → V) (i : ℕ) : 0 < prev n g i := by
-    dsimp [prev]
-    split
-    · exact Subtype.property _
-    · decide
+  have pos (n : ℕ) (g : (i : ℕ) → i < n → V) (i : ℕ) : 0 < prev n g i := by grind
   let step (n : ℕ) (g : (i : ℕ) → i < n → V) : V :=
     (next_exists (prev n g) (pos n g) n).choose
   let u (n : ℕ) : V := Nat.strongRecOn n step
@@ -83,7 +76,7 @@ variable {f : ℕ → ℕ}
 
 lemma power_value (hf : Rule f) (t : ℕ) : f (3 ^ t) = 3 ^ t := by
   apply (hf (3 ^ t) (pow_pos (by decide : 0 < (3 : ℕ)) t)).1
-  simp [Nat.log_pow (by decide : 1 < 3)]
+  simp
 
 lemma one_value (hf : Rule f) : f 1 = 1 := by
   simpa using power_value hf 0
@@ -139,12 +132,12 @@ lemma prime_multiple_occurs (hf : Rule f) {k p : ℕ} (hk : 0 < k)
       dsimp [idx]
       rw [pow_succ]
       omega
-  have hr (t) : remIndex (idx t) = k := by simp [remIndex, hlog, idx]
+  have hr (t) : remIndex (idx t) = k := by grind
   have hb (t : ℕ) : f (idx t) ≤ p * f k := by
     have hleast := (hf _ (hidx t)).2 (show 0 < remIndex (idx t) by rwa [hr])
     apply hleast.2
     refine ⟨⟨p, hp, hp3, by change p * f k = p * f (remIndex (idx t)); rw [hr]⟩, ?_⟩
-    exact fun i hi _ he => hmiss ⟨i, hi, he⟩
+    grind
   have hm (t : ℕ) : f (idx t) ∈ Set.Iic (p * f k) := hb t
   obtain ⟨a, b, hab, heq⟩ := (Set.finite_Iic (p * f k)).exists_lt_map_eq_of_forall_mem hm
   apply distinct_values hf (hidx a) (j := idx b) _ heq
@@ -160,11 +153,7 @@ lemma onto_aux (hf : Rule f) (n : ℕ) : 0 < n → ∀ t : ℕ, occurs f (3 ^ t 
     · simp only [h1, Nat.mul_one]
       exact ⟨_, pow_pos (by decide) _, power_value hf t⟩
     obtain ⟨p, hp, b, he⟩ := Nat.exists_prime_and_dvd h1
-    have hb : 0 < b := by
-      by_contra! hz
-      have : b = 0 := by omega
-      simp [this] at he
-      omega
+    have hb : 0 < b := by grind
     have hbn : b < n := by
       rw [he]
       simpa using Nat.mul_lt_mul_of_pos_right hp.one_lt hb
@@ -180,9 +169,7 @@ lemma two_value (hf : Rule f) : f 2 = 2 := by
   have hc : 2 ∈ choices f 2 := by
     refine ⟨⟨2, Nat.prime_two, by decide, ?_⟩, ?_⟩
     · simp [hrem, h1]
-    · intro i hi hlt
-      have : i = 1 := by omega
-      simp [this, h1]
+    · grind
   obtain ⟨p, hp, _, he⟩ := hleast.1.1
   have hle := hleast.2 hc
   change f 2 = p * f (remIndex 2) at he
@@ -224,10 +211,7 @@ lemma ordered_primes (hf : Rule f) {i j : ℕ} (hi : 0 < i) (hj : 0 < j)
   have hl : IsLeast (choices f j) (f j) := (hf j hj).2 hrem
   obtain ⟨p, hp, _, he⟩ := hl.1.1
   have hpeq : p = f j := (Nat.prime_dvd_prime_iff_eq hp hpj).mp ⟨_, he⟩
-  have hone : f (remIndex j) = 1 := by
-    change f j = p * f (remIndex j) at he
-    exact Nat.eq_of_mul_eq_mul_left hp.pos (show p * f (remIndex j) = p * 1 by
-      rw [← he, Nat.mul_one, hpeq])
+  have hone : f (remIndex j) = 1 := by nlinarith
   have hc : f i ∈ choices f j := by
     refine ⟨⟨f i, hpi, hni, ?_⟩, ?_⟩
     · rw [hone, Nat.mul_one]

@@ -25,23 +25,6 @@ private theorem constantSimplex_comp {X Y Z : C} (f : X ⟶ Y) (g : Y ⟶ Z)
     constantSimplex (f ≫ g) d = (sHomComp X Y Z).app d (constantSimplex f d, constantSimplex g d) :=
   app_congr (eHomEquiv_comp SSet f g) d PUnit.unit
 
-private theorem whiskerRight_app {X Y Z : C} (f : X ⟶ Y) (d : SimplexCategoryᵒᵖ)
-    (g : (sHom Y Z).obj d) :
-    (eHomWhiskerRight SSet f Z).app d g = (sHomComp X Y Z).app d (constantSimplex f d, g) :=
-  rfl
-
-private theorem whiskerLeft_sSet_app {K F G : SSet.{v}} (f : F ⟶ G)
-    (d : SimplexCategoryᵒᵖ) (a : (sHom K F).obj d) (k : K.obj d) :
-    ((ihom.ev K).app G).app d (k, (eHomWhiskerLeft SSet K f).app d a) =
-      f.app d (((ihom.ev K).app F).app d (k, a)) :=
-  rfl
-
-private theorem whiskerRight_sSet_app {K L F : SSet.{v}} (f : K ⟶ L)
-    (d : SimplexCategoryᵒᵖ) (a : (sHom L F).obj d) (k : K.obj d) :
-    ((ihom.ev K).app F).app d (k, (eHomWhiskerRight SSet f F).app d a) =
-      ((ihom.ev L).app F).app d (f.app d k, a) :=
-  rfl
-
 /-- Evaluate the simplicial tensor-hom isomorphism at a simplex of the tensoring set. -/
 private noncomputable def tensorEval (X : C) (K : SSet.{v}) (Y : C)
     (d : SimplexCategoryᵒᵖ) (k : K.obj d) (a : (sHom (tensorObject T X K) Y).obj d) :
@@ -79,29 +62,17 @@ private theorem tensorAdj_left {X Y Z : C} (f : X ⟶ Y) (K : SSet.{v}) (g : ten
     (d : SimplexCategoryᵒᵖ) (k : K.obj d) :
     (T.tensorAdjEquiv X K Z ((T.tensor.map f).app K ≫ g)).app d k =
       (sHomComp X Y Z).app d (constantSimplex f d, (T.tensorAdjEquiv Y K Z g).app d k) := by
-  rw [tensorAdj_app, constantSimplex_comp, ← whiskerRight_app]
-  unfold tensorEval
-  have hn := app_congr (T.homIso_natural_left f K Z) d (constantSimplex g d)
-  change (T.homIso X K Z).hom.app d
-    ((eHomWhiskerRight SSet ((T.tensor.map f).app K) Z).app d (constantSimplex g d)) =
-      (eHomWhiskerLeft SSet K (eHomWhiskerRight SSet f Z)).app d
-        ((T.homIso Y K Z).hom.app d (constantSimplex g d)) at hn
-  rw [hn, whiskerLeft_sSet_app]
-  rfl
+  rw [tensorAdj_app,constantSimplex_comp]
+  exact congrArg (fun w => ((ihom.ev K).app (sHom X Z)).app d (k,w))
+    (app_congr (T.homIso_natural_left f K Z) d (constantSimplex g d))
 
 private theorem tensorAdj_middle (X : C) {K L : SSet.{v}} (φ : K ⟶ L) {Z : C}
     (g : tensorObject T X L ⟶ Z) (d : SimplexCategoryᵒᵖ) (k : K.obj d) :
     (T.tensorAdjEquiv X K Z ((T.tensor.obj X).map φ ≫ g)).app d k =
       (T.tensorAdjEquiv X L Z g).app d (φ.app d k) := by
-  rw [tensorAdj_app, constantSimplex_comp, ← whiskerRight_app]
-  unfold tensorEval
-  have hn := app_congr (T.homIso_natural_middle X φ Z) d (constantSimplex g d)
-  change (T.homIso X K Z).hom.app d
-    ((eHomWhiskerRight SSet ((T.tensor.obj X).map φ) Z).app d (constantSimplex g d)) =
-      (eHomWhiskerRight SSet φ (sHom X Z)).app d
-        ((T.homIso X L Z).hom.app d (constantSimplex g d)) at hn
-  rw [hn, whiskerRight_sSet_app]
-  rfl
+  rw [tensorAdj_app,constantSimplex_comp]
+  exact congrArg (fun w => ((ihom.ev K).app (sHom X Z)).app d (k,w))
+    (app_congr (T.homIso_natural_middle X φ Z) d (constantSimplex g d))
 
 private theorem assocHomEquiv_app (X : C) (K L : SSet.{v}) (Z : C)
     (f : tensorObject T (tensorObject T X K) L ⟶ Z) (d : SimplexCategoryᵒᵖ) (p : (K ⊗ L).obj d) :
@@ -120,10 +91,14 @@ private theorem assocHom_app (X : C) (K L : SSet.{v}) (Z : C)
   rw [tensorAdj_right, SimplicialTensoring.assocHom, assocHomEquiv_app]
   conv_rhs => rw [← Category.id_comp f, tensorAdj_right, tensorEval_comp]
 
-private theorem diamondComp_eq {X Y Z : C} (n : ℕ)
-    (f : sHom X Y _⦋n⦌) (g : sHom Y Z _⦋n⦌) :
-    T.diamondComp n f g = (sHomComp X Y Z).app (op ⦋n⦌) (f, g) := by
-  let K : SSet.{v} := Δ[n]
+end OMA.S_mo_281511
+
+open OMA.S_mo_281511 CategoryTheory Category Simplicial MonoidalCategory
+  CartesianMonoidalCategory Opposite SimplicialCategory MonoidalClosed in
+set_option maxHeartbeats 1200000 in
+theorem OMA.solution : type_of% @OMA.S_mo_281511.main := by
+  intro C _ _ T X Y Z n f g
+  let K : SSet := Δ[n]
   let d := op ⦋n⦌
   let k : K.obj d := SSet.stdSimplex.objEquiv.symm (𝟙 ⦋n⦌)
   let f' := (T.simplexEquiv X Y n).symm f
@@ -140,8 +115,3 @@ private theorem diamondComp_eq {X Y Z : C} (n : ℕ)
       ((T.tensorAdjEquiv (tensorObject T X K) K Z ((T.tensor.map f').app K ≫ g')).app d k) = _
   rw [tensorAdj_left, tensorEval_comp, ← tensorAdj_app, hf, hg]
 
-end OMA.S_mo_281511
-
-theorem OMA.solution : type_of% @OMA.S_mo_281511.main := by
-  intro C _ _ T X Y Z n f g
-  exact OMA.S_mo_281511.diamondComp_eq T n f g

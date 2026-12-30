@@ -127,14 +127,11 @@ lemma recon_convex (f : H → ℝ) : ConvexOn ℝ univ (recon L S f) := by
 
 end nonempty
 
-theorem solve : ∀ (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℝ H] [CompleteSpace H]
-    [TopologicalSpace.SeparableSpace H] (C : Set H), IsCompact C → Convex ℝ C →
-    ∀ (L : NNReal) (ε : ℝ), 0 < ε →
-    ∃ S : Finset H, (S : Set H) ⊆ C ∧ ∃ R : (H → ℝ) → H → ℝ,
-      (∀ f g : H → ℝ, (∀ s ∈ S, f s = g s) → R f = R g) ∧
-      ∀ ρ : H → ℝ, ConvexOn ℝ C ρ → LipschitzOnWith L ρ C →
-        ConvexOn ℝ Set.univ (R ρ) ∧ LipschitzWith L (R ρ) ∧
-        ∀ x ∈ C, |R ρ x - ρ x| ≤ ε := by
+end OMA.P260508559
+
+open Set Metric
+open OMA.P260508559 in
+theorem OMA.solution : type_of% @OMA.S_arxiv_2605_08559.main := by
   intro H _ _ _ _ C hCc hCv L ε hε
   classical
   rcases C.eq_empty_or_nonempty with rfl | ⟨c, hc⟩
@@ -202,8 +199,3 @@ theorem solve : ∀ (H : Type) [NormedAddCommGroup H] [InnerProductSpace ℝ H] 
     linarith
   rw [abs_le]
   constructor <;> linarith
-
-end OMA.P260508559
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2605_08559.main := by
-  exact OMA.P260508559.solve

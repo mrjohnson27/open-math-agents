@@ -1,0 +1,25 @@
+import OMAReductions.R_BealConjecture_beal_conjecture_R3_H1_R1_H2_R1_H2_R1_H1_R1_H1_R1
+
+/-!
+Refine H2 at u = 300.
+-/
+
+namespace OMA.R_BealConjecture_beal_conjecture_R3_H1_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1
+
+def H1 : Prop :=
+  ∀ u v t : ℕ, 150 < u → u ≤ 300 → u ≤ 300 → 0 < u → 0 < v → Odd v → ¬ 3 ∣ v → u.Coprime v → t % 2 = u % 2 →
+    ¬ ((u ^ 4 < t ∧ ¬ 3 ∣ u ∧ 4 * v ^ 4 = u ^ 8 + 3 * t ^ 2) ∨
+      (27 * u ^ 4 < t ∧ ¬ 3 ∣ t ∧ 4 * v ^ 4 = 243 * u ^ 8 + t ^ 2))
+
+def H2 : Prop :=
+  ∀ u v t : ℕ, 300 < u → u ≤ 300 → 0 < u → 0 < v → Odd v → ¬ 3 ∣ v → u.Coprime v → t % 2 = u % 2 →
+    ¬ ((u ^ 4 < t ∧ ¬ 3 ∣ u ∧ 4 * v ^ 4 = u ^ 8 + 3 * t ^ 2) ∨
+      (27 * u ^ 4 < t ∧ ¬ 3 ∣ t ∧ 4 * v ^ 4 = 243 * u ^ 8 + t ^ 2))
+
+theorem main : H1 → H2 → OMA.R_BealConjecture_beal_conjecture_R3_H1_R1_H2_R1_H2_R1_H1_R1_H1_R1.H2 := by
+  intro h1 h2 u v t hlo
+  by_cases h : u ≤ 300
+  · exact h1 u v t hlo h
+  · exact h2 u v t (Nat.lt_of_not_ge h)
+
+end OMA.R_BealConjecture_beal_conjecture_R3_H1_R1_H2_R1_H2_R1_H1_R1_H1_R1_H2_R1

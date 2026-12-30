@@ -39,62 +39,6 @@ lemma projectedLaw {Ω : Type*} [MeasurableSpace Ω] {μ : Measure Ω}
     rw [covarianceBilin_apply_eq_cov IsGaussian.memLp_two_id]
     simp only [hb, covariance_eval_multivariateGaussian hs]
 
-theorem projectedProducts {Ω : Type*} [MeasurableSpace Ω]
-    (μ : Measure Ω) [IsProbabilityMeasure μ] (X Y : ℕ → Ω → ℝ)
-    (hm : ∀ i, Measurable (X i) ∧ Measurable (Y i))
-    (hs : ∀ᵐ ω ∂μ, Summable (fun i => (X i ω) ^ 2) ∧ Summable (fun i => (Y i ω) ^ 2))
-    (hg : ∀ n, IsGaussian (μ.map (jointCoordinates X Y n))) :
-    let G := fun n => multivariateGaussian (meanVector μ (jointCoordinates X Y n))
-      (covMatrix μ (jointCoordinates X Y n))
-    (∀ n, μ.map (fun ω => pairedSum (jointCoordinates X Y n ω)) = (G n).map pairedSum) ∧
-    ∀ t : ℝ, Tendsto (fun n => ∫ z, productPhase t (pairedSum z) ∂(G n)) atTop
-      (𝓝 (∫ ω, productPhase t (∑' i, X i ω * Y i ω) ∂μ)) := by
-  intro G
-  have hj (n : ℕ) : Measurable (jointCoordinates X Y n) := by
-    apply (MeasurableEquiv.toLp 2 (Block n → ℝ)).measurable.comp
-    refine measurable_pi_lambda _ fun i => ?_
-    cases i with
-    | inl i => exact (hm i.val).1
-    | inr i => exact (hm i.val).2
-  have hl (n : ℕ) : μ.map (jointCoordinates X Y n) = G n := by
-    have := hg n
-    exact projectedLaw (hj n)
-  have hp (n : ℕ) : Continuous (pairedSum (n := n)) := by
-    unfold pairedSum
-    fun_prop
-  constructor
-  · intro n
-    rw [← hl, Measure.map_map (hp n).measurable (hj n)]
-    rfl
-  · intro t
-    have hphase : Continuous (productPhase t) := by
-      unfold productPhase
-      fun_prop
-    have he (n : ℕ) :
-        (∫ z, productPhase t (pairedSum z) ∂(G n)) =
-        ∫ ω, productPhase t (pairedSum (jointCoordinates X Y n ω)) ∂μ := by
-      rw [← hl]
-      apply integral_map (hj n).aemeasurable ((hphase.comp (hp n)).aestronglyMeasurable)
-    simp_rw [he]
-    apply tendsto_integral_of_dominated_convergence (fun _ => 1)
-    · intro n
-      exact ((hphase.comp (hp n)).measurable.comp (hj n)).aestronglyMeasurable
-    · exact integrable_const 1
-    · intro n
-      exact Eventually.of_forall fun ω => (Complex.norm_exp_ofReal_mul_I _).le
-    · filter_upwards [hs] with ω hω
-      have hxy : Summable (fun i => X i ω * Y i ω) := by
-        apply Summable.of_norm_bounded (hω.1.add hω.2)
-        intro i
-        change |X i ω * Y i ω| ≤ X i ω ^ 2 + Y i ω ^ 2
-        rw [abs_le]
-        constructor <;> nlinarith [sq_nonneg (X i ω + Y i ω), sq_nonneg (X i ω - Y i ω),
-          sq_nonneg (X i ω), sq_nonneg (Y i ω)]
-      apply hphase.continuousAt.tendsto.comp
-      change Tendsto (fun n => ∑ i : Fin n, X i.val ω * Y i.val ω) _ _
-      simpa only [Fin.sum_univ_eq_sum_range (fun i => X i ω * Y i ω)] using
-        hxy.hasSum.tendsto_sum_nat
-
 lemma gaussianLaplace (a : ℝ) (ha : 0 ≤ a) :
     (∫ r : ℝ, Real.exp (-(a * r ^ 2) / 2) ∂gaussianReal 0 1) = (Real.sqrt (1 + a))⁻¹ := by
   rw [integral_gaussianReal_eq_integral_smul one_ne_zero]
@@ -187,41 +131,6 @@ theorem spectral_gaussian_integral {n : ℕ} {M : Matrix (Fin n) (Fin n) ℝ}
   · simp only [dotProduct, mulVec]
     fun_prop
 
-lemma centeredReduction {n : ℕ} (A B : Matrix (Fin n) (Fin n) ℝ)
-    (hA : A.PosSemidef) (hB : B.PosSemidef) (t : ℝ) :
-    (∫ z : EuclideanSpace ℝ (Fin n) × EuclideanSpace ℝ (Fin n),
-      productPhase t (∑ i, z.1 i * z.2 i)
-        ∂((multivariateGaussian 0 A).prod (multivariateGaussian 0 B))) =
-      centeredIndependentCF t A B := by
-  let C := CFC.sqrt A
-  have hC : Cᴴ = C := (CFC.sqrt_nonneg A).posSemidef.isHermitian
-  have hT : Cᵀ = C := by simpa only [conjTranspose_eq_transpose_of_trivial] using hC
-  have hCA : C * C = A := CFC.sqrt_mul_sqrt_self _ hA.nonneg
-  let M := t ^ 2 • (C * B * C)
-  have hM : M.PosSemidef := by
-    simpa only [M, hC] using (hB.conjTranspose_mul_mul_same C).smul (sq_nonneg t)
-  have hd : (1 + M).det = (1 + t ^ 2 • (A * B)).det := by
-    dsimp only [M]
-    rw [← Matrix.smul_mul, det_one_add_mul_comm, Matrix.mul_smul, ← Matrix.mul_assoc, hCA]
-  rw [centeredProdIntegral A B hB t]
-  unfold centeredIndependentCF
-  rw [← Complex.ofReal_inv, ← hd, ← spectral_gaussian_integral hM]
-  apply congrArg Complex.ofReal
-  rw [multivariateGaussian, integral_map (by fun_prop)]
-  · apply integral_congr_ae
-    filter_upwards with u
-    simp only [zero_add, ofLp_toEuclideanCLM]
-    change Real.exp (-(t ^ 2 * ((C *ᵥ u.ofLp) ⬝ᵥ B *ᵥ (C *ᵥ u.ofLp))) / 2) = _
-    rw [show u.ofLp ⬝ᵥ M *ᵥ u.ofLp =
-      t ^ 2 * ((C *ᵥ u.ofLp) ⬝ᵥ B *ᵥ (C *ᵥ u.ofLp)) by
-        simp only [M, smul_mulVec, dotProduct_smul, smul_eq_mul, ← mulVec_mulVec]
-        nth_rw 1 [← hT]
-        rw [dotProduct_transpose_mulVec, dotProduct_comm]]
-  · change AEStronglyMeasurable (fun x : EuclideanSpace ℝ (Fin n) =>
-      Real.exp (-(t ^ 2 * (x ⬝ᵥ B *ᵥ x)) / 2)) _
-    simp_rw [← inner_toEuclideanCLM]
-    fun_prop
-
 lemma measurableSignedCopy : Measurable signedCopy := by
   exact Measurable.ite (measurableSet_le measurable_const measurable_snd)
     measurable_fst measurable_fst.neg
@@ -293,46 +202,114 @@ lemma standardFourthMoment : (∫ x : ℝ, x ^ 4 ∂gaussianReal 0 1) = 3 := by
   change iteratedDeriv 4 f 0 = 3
   rw [iteratedDeriv_succ, iteratedDeriv_succ, iteratedDeriv_succ, iteratedDeriv_one, h1, h2, h3, h4]
 
-theorem signedCopyExample :
-    standardPair.map signedCopy = gaussianReal 0 1 ∧
-    covariance Prod.fst signedCopy standardPair = 0 ∧
-    covariance Prod.fst Prod.snd standardPair = 0 ∧
-    (∫ w, (w.1 * signedCopy w) ^ 2 ∂standardPair) = 3 ∧
-    (∫ w, (w.1 * w.2) ^ 2 ∂standardPair) = 1 := by
-  refine ⟨signedCopyLaw, ?_, ?_, ?_, ?_⟩
-  · have hmean : (∫ w, signedCopy w ∂standardPair) = 0 := by
-      have h := integral_map (μ := standardPair) measurableSignedCopy.aemeasurable
-        (f := fun x : ℝ => x) measurable_id.aestronglyMeasurable
-      rw [signedCopyLaw, integral_id_gaussianReal] at h
-      exact h.symm
-    have hfst : (∫ w, w.1 ∂standardPair) = (0 : ℝ) := by
-      simpa [standardPair] using
-        (integral_fun_fst (μ := gaussianReal 0 1) (ν := gaussianReal 0 1) (fun x => x))
-    rw [covariance, hmean, hfst]
-    simp only [sub_zero]
-    have he (w : ℝ × ℝ) : w.1 * signedCopy w =
-        w.1 ^ 2 * (if 0 ≤ w.2 then 1 else -1) := by
-      unfold signedCopy
-      split <;> ring
-    simp only [he, standardPair]
-    rw [integral_prod_mul (fun x : ℝ => x ^ 2) (fun y : ℝ => if 0 ≤ y then 1 else -1),
-      signedHalfIntegral, mul_zero]
-  · exact covariance_fst_snd_prod (X := id) (Y := id)
-      (memLp_id_gaussianReal 2) (memLp_id_gaussianReal 2)
-  · have he (w : ℝ × ℝ) : (w.1 * signedCopy w) ^ 2 = w.1 ^ 4 := by
-      unfold signedCopy
-      split <;> ring
-    simp only [he, standardPair]
-    rw [integral_fun_fst (fun x : ℝ => x ^ 4), standardFourthMoment]
-    simp
-  · simp only [mul_pow, standardPair]
-    rw [integral_prod_mul (fun x : ℝ => x ^ 2) (fun x : ℝ => x ^ 2), standardSecondMoment, mul_one]
-
 end Mo288206
 
+open Filter MeasureTheory ProbabilityTheory Matrix OMA.S_mo_288206
+open scoped BigOperators Topology RealInnerProductSpace MatrixOrder
+open Mo288206 in
+set_option maxHeartbeats 1400000 in
 theorem OMA.solution : type_of% @OMA.S_mo_288206.main := by
-  refine ⟨?_, ?_, Mo288206.signedCopyExample⟩
-  · intro Ω _ μ _ X Y
-    exact Mo288206.projectedProducts μ X Y
+  refine ⟨?_,?_,?_⟩
+  · intro Ω _ μ _ X Y hm hs hg
+    intro G
+    have hj (n : ℕ) : Measurable (jointCoordinates X Y n) := by
+      apply (MeasurableEquiv.toLp 2 (Block n → ℝ)).measurable.comp
+      refine measurable_pi_lambda _ fun i => ?_
+      cases i with
+      | inl i => exact (hm i.val).1
+      | inr i => exact (hm i.val).2
+    have hl (n : ℕ) : μ.map (jointCoordinates X Y n) = G n := by
+      have := hg n
+      exact projectedLaw (hj n)
+    have hp (n : ℕ) : Continuous (pairedSum (n := n)) := by
+      unfold pairedSum
+      fun_prop
+    constructor
+    · intro n
+      rw [← hl, Measure.map_map (hp n).measurable (hj n)]
+      rfl
+    · intro t
+      have hphase : Continuous (productPhase t) := by
+        unfold productPhase
+        fun_prop
+      have he (n : ℕ) :
+          (∫ z, productPhase t (pairedSum z) ∂(G n)) =
+          ∫ ω, productPhase t (pairedSum (jointCoordinates X Y n ω)) ∂μ := by
+        rw [← hl]
+        apply integral_map (hj n).aemeasurable ((hphase.comp (hp n)).aestronglyMeasurable)
+      simp_rw [he]
+      apply tendsto_integral_of_dominated_convergence (fun _ => 1)
+      · intro n
+        exact ((hphase.comp (hp n)).measurable.comp (hj n)).aestronglyMeasurable
+      · exact integrable_const 1
+      · intro n
+        exact Eventually.of_forall fun ω => (Complex.norm_exp_ofReal_mul_I _).le
+      · filter_upwards [hs] with ω hω
+        have hxy : Summable (fun i => X i ω * Y i ω) := by
+          apply Summable.of_norm_bounded (hω.1.add hω.2)
+          intro i
+          change |X i ω * Y i ω| ≤ X i ω ^ 2 + Y i ω ^ 2
+          rw [abs_le]
+          constructor <;> nlinarith [sq_nonneg (X i ω + Y i ω), sq_nonneg (X i ω - Y i ω),
+            sq_nonneg (X i ω), sq_nonneg (Y i ω)]
+        apply hphase.continuousAt.tendsto.comp
+        change Tendsto (fun n => ∑ i : Fin n, X i.val ω * Y i.val ω) _ _
+        simpa only [Fin.sum_univ_eq_sum_range (fun i => X i ω * Y i ω)] using
+          hxy.hasSum.tendsto_sum_nat
   · intro n A B hA hB t
-    exact Mo288206.centeredReduction A B hA hB t
+    let C := CFC.sqrt A
+    have hC : Cᴴ = C := (CFC.sqrt_nonneg A).posSemidef.isHermitian
+    have hT : Cᵀ = C := by simpa only [conjTranspose_eq_transpose_of_trivial] using hC
+    have hCA : C * C = A := CFC.sqrt_mul_sqrt_self _ hA.nonneg
+    let M := t ^ 2 • (C * B * C)
+    have hM : M.PosSemidef := by
+      simpa only [M, hC] using (hB.conjTranspose_mul_mul_same C).smul (sq_nonneg t)
+    have hd : (1 + M).det = (1 + t ^ 2 • (A * B)).det := by
+      dsimp only [M]
+      rw [← Matrix.smul_mul, det_one_add_mul_comm, Matrix.mul_smul, ← Matrix.mul_assoc, hCA]
+    rw [centeredProdIntegral A B hB t]
+    unfold centeredIndependentCF
+    rw [← Complex.ofReal_inv, ← hd, ← spectral_gaussian_integral hM]
+    apply congrArg Complex.ofReal
+    rw [multivariateGaussian, integral_map (by fun_prop)]
+    · apply integral_congr_ae
+      filter_upwards with u
+      simp only [zero_add, ofLp_toEuclideanCLM]
+      change Real.exp (-(t ^ 2 * ((C *ᵥ u.ofLp) ⬝ᵥ B *ᵥ (C *ᵥ u.ofLp))) / 2) = _
+      rw [show u.ofLp ⬝ᵥ M *ᵥ u.ofLp =
+        t ^ 2 * ((C *ᵥ u.ofLp) ⬝ᵥ B *ᵥ (C *ᵥ u.ofLp)) by
+          simp only [M, smul_mulVec, dotProduct_smul, smul_eq_mul, ← mulVec_mulVec]
+          nth_rw 1 [← hT]
+          rw [dotProduct_transpose_mulVec, dotProduct_comm]]
+    · change AEStronglyMeasurable (fun x : EuclideanSpace ℝ (Fin n) =>
+        Real.exp (-(t ^ 2 * (x ⬝ᵥ B *ᵥ x)) / 2)) _
+      simp_rw [← inner_toEuclideanCLM]
+      fun_prop
+  · refine ⟨signedCopyLaw, ?_, ?_, ?_, ?_⟩
+    · have hmean : (∫ w, signedCopy w ∂standardPair) = 0 := by
+        have h := integral_map (μ := standardPair) measurableSignedCopy.aemeasurable
+          (f := fun x : ℝ => x) measurable_id.aestronglyMeasurable
+        rw [signedCopyLaw, integral_id_gaussianReal] at h
+        exact h.symm
+      have hfst : (∫ w, w.1 ∂standardPair) = (0 : ℝ) := by
+        simpa [standardPair] using
+          (integral_fun_fst (μ := gaussianReal 0 1) (ν := gaussianReal 0 1) (fun x => x))
+      rw [covariance, hmean, hfst]
+      simp only [sub_zero]
+      have he (w : ℝ × ℝ) : w.1 * signedCopy w =
+          w.1 ^ 2 * (if 0 ≤ w.2 then 1 else -1) := by
+        unfold signedCopy
+        split <;> ring
+      simp only [he, standardPair]
+      rw [integral_prod_mul (fun x : ℝ => x ^ 2) (fun y : ℝ => if 0 ≤ y then 1 else -1),
+        signedHalfIntegral, mul_zero]
+    · exact covariance_fst_snd_prod (X := id) (Y := id)
+        (memLp_id_gaussianReal 2) (memLp_id_gaussianReal 2)
+    · have he (w : ℝ × ℝ) : (w.1 * signedCopy w) ^ 2 = w.1 ^ 4 := by
+        unfold signedCopy
+        split <;> ring
+      simp only [he, standardPair]
+      rw [integral_fun_fst (fun x : ℝ => x ^ 4), standardFourthMoment]
+      simp
+    · simp only [mul_pow, standardPair]
+      rw [integral_prod_mul (fun x : ℝ => x ^ 2) (fun x : ℝ => x ^ 2), standardSecondMoment, mul_one]

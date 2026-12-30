@@ -1,13 +1,11 @@
 import OMAStatements.S_oeis_a045994
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/c825802778a9a581308b8c74e47c259aa139fa21/proofs/oeis-a045994.lean
 namespace OMA.S_oeis_a045994
 
 open PowerSeries
 
 
-
-lemma M_rec (n : ℕ) : M (n + 2) = M (n + 1) + ∑ k ∈ Finset.range (n + 1), M k * M (n - k) := by
-  rw [M, Fin.sum_univ_eq_sum_range (fun k => M k * M (n - k)) (n + 1)]
 
 /-- The Motzkin g.f. -/
 noncomputable def Ms : ℤ⟦X⟧ := PowerSeries.mk fun n => M n
@@ -19,49 +17,29 @@ lemma coeff_Ms (n : ℕ) : coeff n Ms = M n := by simp [Ms]
 
 lemma coeff_A (n : ℕ) : coeff n A = a n := by simp [A]
 
-lemma coeff_Ms_sq (n : ℕ) :
-    coeff n (Ms ^ 2) = ∑ k ∈ Finset.range (n + 1), M k * M (n - k) := by
-  rw [sq, coeff_mul,
-    Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => coeff i Ms * coeff j Ms)]
+lemma cv (f : ℤ⟦X⟧) (n : ℕ) :
+    coeff n (Ms*f) = ∑ k ∈ Finset.range (n+1), M k * coeff (n-k) f := by
+  rw [coeff_mul,Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+    (fun i j => coeff i Ms * coeff j f)]
   simp only [coeff_Ms]
 
-lemma coeff_Ms_A (n : ℕ) :
-    coeff n (Ms * A) = ∑ k ∈ Finset.range (n + 1), M k * a (n - k) := by
-  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ (fun i j => coeff i Ms * coeff j A)]
-  simp only [coeff_Ms, coeff_A]
-
-/-- The Motzkin quadratic x^2 M^2 + (x - 1) M + 1 = 0. -/
-lemma hQM : X ^ 2 * Ms ^ 2 + (X - 1) * Ms + 1 = 0 := by
-  have e : X ^ 2 * Ms ^ 2 + (X - 1) * Ms + 1 = Ms ^ 2 * X ^ 2 + Ms * X ^ 1 - Ms + 1 := by ring
-  rw [e]
-  ext n
-  simp only [map_add, map_sub, coeff_mul_X_pow', coeff_one, coeff_Ms, map_zero]
-  rcases n with _ | _ | n
-  · simp [M]
-  · simp [M]
-  · rw [M_rec, ← coeff_Ms_sq]
-    simp only [if_true,
-      if_false, Nat.reduceLeDiff, Nat.reduceSubDiff, Nat.reduceEqDiff]
+lemma hQM : X^2 * Ms^2 + (X-1)*Ms+1=0 := by
+  rw [sub_mul,one_mul]
+  ext (_|_|m)
+  · simp [Ms,coeff_X_pow_mul',M]
+  · simp [coeff_Ms,coeff_X_pow_mul',M]
+  · rw [pow_succ X, mul_assoc, pow_one]
+    simp only [map_add,map_sub,coeff_succ_X_mul,coeff_one,coeff_Ms,map_zero,
+      Nat.succ_ne_zero,if_false,sq,cv]
+    rw [M,Fin.sum_univ_eq_sum_range (fun k => M k*M (m-k)) (m+1)]
     ring
 
-lemma sum_Icc (n : ℕ) :
-    ∑ k ∈ Finset.Icc 1 n, M k * a (n - k) =
-      ∑ k ∈ Finset.range (n + 1), M k * a (n - k) - a n := by
-  rw [Finset.sum_range_succ', ← Finset.Ico_add_one_right_eq_Icc, Finset.sum_Ico_eq_sum_range]
-  simp only [Nat.sub_zero, Nat.reduceSubDiff]
-  rw [show M 0 = 1 by simp [M]]
-  simp only [one_mul, add_sub_cancel_right]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  rw [add_comm 1 k]
-
-/-- The definition as a g.f. identity: A = M + x (M - 1) A. -/
-lemma hA : A = Ms + X * ((Ms - 1) * A) := by
-  ext n
-  rcases n with _ | n
-  · rw [map_add, coeff_zero_X_mul, add_zero, coeff_A, coeff_Ms]
-    simp [a, M]
-  · rw [map_add, coeff_succ_X_mul, sub_mul, one_mul, map_sub, coeff_Ms_A, coeff_A, coeff_A,
-      coeff_Ms, a, sum_Icc]
+lemma hA : A = Ms + X*((Ms-1)*A) := by
+  ext (_|n)
+  · simp [Ms,A,a,M]
+  · rw [map_add,coeff_succ_X_mul,sub_mul,one_mul,map_sub,cv,coeff_A,coeff_A,
+      coeff_Ms,a,←Finset.Ico_add_one_right_eq_Icc,Finset.sum_Ico_eq_sub _ (by omega)]
+    simp [coeff_A, show M 0 = 1 by simp [M]]
 
 /-- The quadratic equation alpha A^2 + beta A + 1 = 0. -/
 lemma quad : (X ^ 4 + 3 * X ^ 3 + 2 * X ^ 2 - X) * A ^ 2 + (X ^ 2 + 2 * X - 1) * A + 1 = 0 := by
@@ -71,18 +49,6 @@ lemma quad : (X ^ 4 + 3 * X ^ 3 + 2 * X ^ 2 - X) * A ^ 2 + (X ^ 2 + 2 * X - 1) *
   linear_combination (1 + X * A) ^ 2 * hQM -
     (X ^ 2 * (Ms * (1 + X * A) + A * (1 + X)) + (X - 1) * (1 + X * A)) * hRel
 
-/-- Mathar's recurrence as a differential equation: x C A' + D A = B. -/
-lemma ode : (1 - 4 * X - 2 * X ^ 2 + 11 * X ^ 3 + 11 * X ^ 4 + 3 * X ^ 5) * (X * d⁄dX ℤ A) +
-    (1 - 6 * X + 2 * X ^ 2 + 14 * X ^ 3 + 17 * X ^ 4 + 6 * X ^ 5) * A = 1 - 4 * X + X ^ 2 := by
-  have dquad := congrArg (d⁄dX ℤ) quad
-  simp [Derivation.leibniz, -eq_intCast, ← map_ofNat C] at dquad
-  simp only [map_ofNat] at dquad
-  apply mul_left_cancel₀ (show
-      (2 * (X ^ 4 + 3 * X ^ 3 + 2 * X ^ 2 - X) * A + (X ^ 2 + 2 * X - 1) : ℤ⟦X⟧) ≠ 0 from
-    fun h => by simpa using congrArg constantCoeff h)
-  linear_combination (1 - 6 * X + 8 * X ^ 2 + 2 * X ^ 3 - X ^ 4) * quad +
-    X * (1 - 4 * X - 2 * X ^ 2 + 11 * X ^ 3 + 11 * X ^ 4 + 3 * X ^ 5) * dquad
-
 lemma coeff_T (n : ℕ) : coeff n (X * d⁄dX ℤ A) = (n : ℤ) * a n := by
   rcases n with _ | n
   · simp
@@ -90,24 +56,26 @@ lemma coeff_T (n : ℕ) : coeff n (X * d⁄dX ℤ A) = (n : ℤ) * a n := by
     push_cast
     ring
 
-/-- Mathar's recurrence for n >= 5. -/
-theorem recurrence : ∀ n : ℕ, 5 ≤ n →
-    ((n : ℤ) + 1) * a n + 2 * (-2 * (n : ℤ) - 1) * a (n - 1) + 2 * (-(n : ℤ) + 3) * a (n - 2) +
-      (11 * (n : ℤ) - 19) * a (n - 3) + (11 * (n : ℤ) - 27) * a (n - 4) +
-      3 * ((n : ℤ) - 3) * a (n - 5) = 0 := by
-  intro n hn
-  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_of_le' hn
-  have h := congrArg (coeff (m + 5)) ode
-  simp [sub_mul, add_mul, mul_assoc, -eq_intCast, ← map_ofNat C, coeff_X_pow_mul',
-    coeff_A, coeff_T, coeff_derivative] at h ⊢
-  linear_combination h
-
-/-- Controls: M(0..5) = 1, 1, 2, 4, 9, 21 and a(0..5) = 1, 1, 3, 7, 18, 47 as in the entry. -/
-lemma controls : M 2 = 2 ∧ M 3 = 4 ∧ M 4 = 9 ∧ M 5 = 21 ∧
-    a 1 = 1 ∧ a 2 = 3 ∧ a 3 = 7 ∧ a 4 = 18 ∧ a 5 = 47 := by
-  decide +kernel
-
 end OMA.S_oeis_a045994
 
-theorem OMA.solution : type_of% @OMA.S_oeis_a045994.main :=
-  OMA.S_oeis_a045994.recurrence
+open OMA.S_oeis_a045994 PowerSeries in
+set_option maxHeartbeats 1800000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a045994.main := by
+  intro n hn
+  obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hn
+  have d := congr(d⁄dX ℤ $quad)
+  simp [Derivation.leibniz,-eq_intCast,←map_ofNat C] at d
+  simp only [map_ofNat] at d
+  have hne : (2*(X^4+3*X^3+2*X^2-X)*A+(X^2+2*X-1) : ℤ⟦X⟧) ≠ 0 := by
+    intro h
+    have := congr(constantCoeff $h)
+    simp at this
+  let P : ℤ⟦X⟧ := 1-4*X-2*X^2+11*X^3+11*X^4+3*X^5
+  have ode : P*(X*d⁄dX ℤ A)+(1-6*X+2*X^2+14*X^3+17*X^4+6*X^5)*A = 1-4*X+X^2 := by
+    apply mul_left_cancel₀ hne
+    linear_combination (norm := (unfold P; ring))
+      (1-6*X+8*X^2+2*X^3-X^4)*quad + X*P*d
+  have h := congr(coeff (m+5) $ode)
+  simp [P,sub_mul,add_mul,mul_assoc,-eq_intCast,←map_ofNat C,
+    coeff_X_pow_mul',coeff_A,coeff_T,coeff_derivative] at h ⊢
+  linear_combination h

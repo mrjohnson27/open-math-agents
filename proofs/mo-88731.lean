@@ -1,6 +1,7 @@
 import OMAStatements.S_mo_88731
 import Mathlib
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/954f6ff9b9f10a60bc03239e13fdc414bd47f296/proofs/mo-88731.lean
 -- Credit: @Qwert-ly
 
 namespace MO88731
@@ -67,25 +68,16 @@ private lemma dual_inj : Function.Injective dual := by
 private def act (i : B) (x : Z) : Z := fun k ↦ x k - c i * d x i.val * i.val k
 
 private lemma length_act (i : B) (x : Z) : Q (act i x) = Q x := by
-  calc
-    _ = Q x + c i * d x i.val ^ 2 * (c i * Q i.val - 2) := by
-      unfold Q act d
-      ring
-    _ = _ := by rw [two]; ring
+  unfold Q act
+  linear_combination (norm := (unfold d Q; ring)) c i * d x i.val ^ 2 * two i
 
 private def refl (i j : B) : B := ⟨act i j.val, by rw [length_act]; exact j.property⟩
 
 private lemma twice (i j : B) : refl i (refl i j) = j := by
-  have hd : d (act i j.val) i.val = -d j.val i.val := by
-    calc
-      _ = d j.val i.val * (1 - c i * Q i.val) := by simp only [d, act, Q]; ring
-      _ = _ := by rw [two]; ring
   apply Subtype.ext
   funext k
-  change act i j.val k - c i * d (act i j.val) i.val * i.val k = j.val k
-  rw [hd]
-  unfold act
-  ring
+  change act i (act i j.val) k = j.val k
+  linear_combination (norm := (unfold act d Q; ring)) (c i * d j.val i.val * i.val k) * two i
 
 private def perm (i : B) : B ≃ B := ⟨refl i, refl i, twice i, twice i⟩
 
@@ -148,13 +140,10 @@ private instance : P.IsReduced where
       change P.pairing j i * (i.val k : ℝ) = 2 * (j.val k : ℝ) at ht
       change (j.val k : ℝ) ≠ 0 at hk
       have hj : j.val k ≠ 0 := Int.cast_ne_zero.mp hk
-      have hi := bound i k
-      have hj' := bound j k
-      have hi₁ : i.val k = -1 ∨ i.val k = 0 ∨ i.val k = 1 := by omega
-      have hj₁ : j.val k = -1 ∨ j.val k = 1 := by omega
-      rcases hi₁ with a | a | a <;> rcases hj₁ with b | b <;>
-        norm_num [a, b] at ht
-      all_goals first | left; linarith only [ht] | right; linarith only [ht]
+      obtain ⟨a,b⟩ := bound i k
+      obtain ⟨d,e⟩ := bound j k
+      interval_cases h : i.val k <;> interval_cases h' : j.val k <;>
+        norm_num [h,h'] at ht <;> grind
     rcases ha with a | a
     · rw [a] at he
       exact Or.inl (smul_right_injective V (two_ne_zero : (2 : ℝ) ≠ 0) he)
@@ -192,28 +181,24 @@ private instance : P.IsIrreducible := by
   have h₀ : (![1, 0, 0] : V) ∈ q := by
     obtain ⟨x, hx, hne⟩ := q.ne_bot_iff.mp hn
     have aux : ∃ y ∈ q, y 0 ≠ 0 := by
-      by_contra h
-      push Not at h
-      have a := h x hx
+      by_contra! h
+      apply hne
       have b := h _ (stable s₁ hx)
       have f := h _ (stable s₂ hx)
       rw [swap₁] at b
       rw [swap₂] at f
-      apply hne
       funext k
       fin_cases k
-      · exact a
-      · exact b
-      · exact f
+      exacts [h x hx,b,f]
     obtain ⟨y, hy, h⟩ := aux
     have hs := q.sub_mem hy (stable e₀ hy)
-    have he : y - P.reflection e₀ y = (2 * y 0) • (![1, 0, 0] : V) := by
-      funext k
-      rw [Pi.sub_apply, coord, form]
-      fin_cases k <;> simp [dual, e₀, c, Q]
-      ring
-    rw [he] at hs
-    exact (q.smul_mem_iff (mul_ne_zero two_ne_zero h)).mp hs
+    rw [RootPairing.reflection_apply,sub_sub_cancel] at hs
+    have hn : P.coroot' e₀ y ≠ 0 := by rw [form]; simp [dual,e₀,c,Q,h]
+    have hroot : P.root e₀ = (![1,0,0] : V) := by
+      change E e₀.val = _
+      funext k; fin_cases k <;> simp [E,e₀]
+    rw [← hroot]
+    exact (q.smul_mem_iff hn).mp hs
   have h₁ := stable s₁ h₀
   have h₂ := stable s₂ h₀
   rw [swap₁] at h₁
@@ -264,11 +249,7 @@ private lemma signs (x y : Z) (i : B) :
       (P.coroot' i (E x) < 0 ↔ P.coroot' i (E y) < 0)) ↔
     ((0 < d x i.val ↔ 0 < d y i.val) ∧ (d x i.val < 0 ↔ d y i.val < 0)) := by
   have h (z : Z) : P.coroot' i (E z) = ↑(c i * d z i.val) := evalZ z i
-  have pos (n : ℤ) : 0 < c i * n ↔ 0 < n := by
-    rcases coeff i with hc | hc <;> rw [hc] <;> omega
-  have neg (n : ℤ) : c i * n < 0 ↔ n < 0 := by
-    rcases coeff i with hc | hc <;> rw [hc] <;> omega
-  simp only [h, Int.cast_pos, Int.cast_lt_zero, pos, neg]
+  rcases coeff i with e|e <;> simp only [h,Int.cast_pos,Int.cast_lt_zero,e] <;> omega
 
 private lemma diag (x : V) : P.coroot' s₁ x = x 0 - x 1 := by
   rw [form]
@@ -285,10 +266,7 @@ private lemma plane (x y : V) (hx : x 0 = x 1) (hy : y 0 = y 1)
     rw [diag, diag, hx, sub_self] at h
     change P.coroot' s₁ z = 0
     rw [diag]
-    have hp := h.1.mpr
-    have hn := h.2.mpr
-    exact le_antisymm (le_of_not_gt fun a ↦ lt_irrefl _ (hp a))
-      (le_of_not_gt fun a ↦ lt_irrefl _ (hn a))
+    grind
   · intro z hz
     change P.coroot' s₁ z = 0 at hz
     rw [diag, sub_eq_zero] at hz
@@ -308,19 +286,17 @@ private def v : Z := ![3, 3, 1]
 
 private lemma spans : Submodule.span ℝ (faceOf P (E v)) =
     Submodule.span ℝ (faceOf P (E u)) := by
-  have a := plane (E v) (E ![4, 4, 1]) rfl rfl (by simp only [E, v, Matrix.cons_val]; norm_num) (by
+  have a := plane (E v) (E ![4, 4, 1]) rfl rfl (by simp only [E,v,Matrix.cons_val]; norm_num) (by
     intro i
-    apply (signs v ![4, 4, 1] i).mpr
-    have h := bound i 2
-    simp [d, v]
-    omega)
-  have b := plane (E u) (E ![1, 1, 4]) rfl rfl (by simp only [E, u, Matrix.cons_val]; norm_num) (by
+    apply (signs _ _ _).mpr
+    have := bound i 2
+    simp [d,v]; omega)
+  have b := plane (E u) (E ![1, 1, 4]) rfl rfl (by simp only [E,u,Matrix.cons_val]; norm_num) (by
     intro i
-    apply (signs u ![1, 1, 4] i).mpr
-    have h := bound i 0
-    have h' := bound i 1
-    simp [d, u]
-    omega)
+    apply (signs _ _ _).mpr
+    have := bound i 0
+    have := bound i 1
+    simp [d,u]; omega)
   exact a.trans b.symm
 
 private lemma outside (y : Z) (hy : Q y = Q u) (h : SameFace P (E v) (E y)) : False := by
@@ -330,15 +306,12 @@ private lemma outside (y : Z) (hy : Q y = Q u) (h : SameFace P (E v) (E y)) : Fa
   simp only [d, v, s₁, s₂, e₂, Matrix.cons_val] at a b f
   norm_num at a b f
   have he : y 1 = y 0 := by omega
-  have hp : 0 < y 2 := by omega
-  have hl : y 2 < y 0 := by omega
-  simp only [Q, u, he, Matrix.cons_val] at hy
+  simp only [Q,u,he,Matrix.cons_val] at hy
   norm_num at hy
   have ht : y 0 ≤ 2 := by
-    by_contra hn
-    have h₃ : 3 ≤ y 0 := by omega
-    nlinarith only [hy, h₃, sq_nonneg (y 0 - 3), sq_nonneg (y 2)]
-  rw [show y 0 = 2 by omega, show y 2 = 1 by omega] at hy
+    by_contra! hn
+    nlinarith [show 3 ≤ y 0 by omega,sq_nonneg (y 0-3),sq_nonneg (y 2)]
+  rw [show y 0 = 2 by omega,show y 2 = 1 by omega] at hy
   norm_num at hy
 
 end MO88731
@@ -353,10 +326,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_88731.main) := by
       rw [negW_apply]
       exact Submodule.neg_mem_iff _)
     rw [negW_apply] at h
-    funext k
-    have hk := congrFun h k
-    simp only [Pi.neg_apply, Pi.zero_apply] at hk ⊢
-    linarith) (faceOf P (E v)) ⟨E v, rfl⟩ spans
+    exact neg_eq_self.mp h) (faceOf P (E v)) ⟨E v, rfl⟩ spans
   obtain ⟨y, he, hy⟩ := orbit w u
   apply outside y hy
   change E y ∈ faceOf P (E v)

@@ -6,26 +6,8 @@ import Mathlib
 -- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
 
-namespace OMA.Aux85401
-
-open MeasureTheory
-
-theorem fderiv_scal {d : ℕ} (ψ : EuclideanSpace ℝ (Fin d) → ℝ) (hψ : Differentiable ℝ ψ) (R : ℝ)
-    (x : EuclideanSpace ℝ (Fin d)) :
-    fderiv ℝ (fun x => ψ (R⁻¹ • x)) x = R⁻¹ • fderiv ℝ ψ (R⁻¹ • x) := by
-  have h1 : HasFDerivAt ψ (fderiv ℝ ψ (R⁻¹ • x)) (R⁻¹ • x) := (hψ _).hasFDerivAt
-  have h2 : HasFDerivAt (fun x : EuclideanSpace ℝ (Fin d) => R⁻¹ • x)
-      (R⁻¹ • ContinuousLinearMap.id ℝ (EuclideanSpace ℝ (Fin d))) x :=
-    (hasFDerivAt_id x).const_smul R⁻¹
-  have h3 := (h1.comp x h2).fderiv
-  have e : (fun x => ψ (R⁻¹ • x)) = ψ ∘ (fun x : EuclideanSpace ℝ (Fin d) => R⁻¹ • x) := rfl
-  rw [e, h3]
-  ext v
-  simp
-
-end OMA.Aux85401
-
-open MeasureTheory OMA.Aux85401 in
+open MeasureTheory in
+set_option maxHeartbeats 850000 in
 theorem OMA.solution : type_of% @OMA.S_mo_85401.main := by
   intro d hd
   let i0 : Fin d := ⟨0, by omega⟩
@@ -45,8 +27,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_85401.main := by
   · rintro ⟨C, hC⟩
     let c : EuclideanSpace ℝ (Fin d) := EuclideanSpace.single i0 2
     let f : ContDiffBump c := ⟨1 / 2, 1, by norm_num, by norm_num⟩
-    have hfd : Differentiable ℝ (f : EuclideanSpace ℝ (Fin d) → ℝ) :=
-      (f.contDiff (n := 1)).differentiable (by simp)
     set A : ℝ := ∫ x, f x ^ 2 with hA
     set B : ℝ := ∫ x, ‖fderiv ℝ f x‖ ^ 2 with hB
     have hApos : 0 < A := by
@@ -62,31 +42,15 @@ theorem OMA.solution : type_of% @OMA.S_mo_85401.main := by
       linarith
     have hRpos : 0 < R := by linarith
     have key := hC (fun x => f (R⁻¹ • x)) ?_ ?_ ?_
-    · have e1 : (∫ x : EuclideanSpace ℝ (Fin d), (fun x => f (R⁻¹ • x)) x ^ 2)
-          = |R ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))| • A :=
-        Measure.integral_comp_inv_smul volume (fun y => f y ^ 2) R
-      have e2 : (∫ x : EuclideanSpace ℝ (Fin d), ‖fderiv ℝ (fun x => f (R⁻¹ • x)) x‖ ^ 2)
-          = |R ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))| • ((R⁻¹) ^ 2 * B) := by
-        have : ∀ x : EuclideanSpace ℝ (Fin d), ‖fderiv ℝ (fun x => f (R⁻¹ • x)) x‖ ^ 2
-            = (fun y => (R⁻¹) ^ 2 * ‖fderiv ℝ f y‖ ^ 2) (R⁻¹ • x) := by
-          intro x
-          rw [fderiv_scal _ hfd, norm_smul, mul_pow, Real.norm_eq_abs, sq_abs]
-        simp_rw [this]
-        rw [Measure.integral_comp_inv_smul volume
-          (fun y : EuclideanSpace ℝ (Fin d) => (R⁻¹) ^ 2 * ‖fderiv ℝ f y‖ ^ 2) R,
-          integral_const_mul]
-      rw [e1, e2] at key
-      set k : ℝ := |R ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))| with hk
-      have hkpos : 0 < k := abs_pos.2 (pow_ne_zero _ hRpos.ne')
-      simp only [smul_eq_mul] at key
-      have h4 : A ≤ C * ((R⁻¹) ^ 2 * B) := by
-        have : k * A ≤ k * (C * ((R⁻¹) ^ 2 * B)) := by linarith
-        exact le_of_mul_le_mul_left this hkpos
-      have h5 : R ^ 2 * A ≤ C * B := by
-        have := mul_le_mul_of_nonneg_left h4 (sq_nonneg R)
-        have e : R ^ 2 * (C * ((R⁻¹) ^ 2 * B)) = C * B := by
-          field_simp
-        linarith
+    · simp_rw [fderiv_comp_smul (f := ⇑f) R⁻¹,norm_smul,mul_pow,Real.norm_eq_abs,sq_abs] at key
+      rw [Measure.integral_comp_inv_smul volume (fun y => f y ^ 2) R, integral_const_mul,
+          Measure.integral_comp_inv_smul volume (fun y => ‖fderiv ℝ f y‖ ^ 2) R] at key
+      let k := |R ^ Module.finrank ℝ (EuclideanSpace ℝ (Fin d))|
+      have hkpos : 0 < k := by unfold k; positivity
+      change k * A ≤ C * ((R⁻¹)^2 * (k * B)) at key
+      have h4 : A ≤ C * ((R⁻¹)^2 * B) :=
+        le_of_mul_le_mul_left (by linarith only [key]) hkpos
+      field_simp at h4
       have h6 : R * A = |C * B| + A := by
         rw [hR]; field_simp
       have h7 : R * A ≤ R ^ 2 * A := by
@@ -102,15 +66,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_85401.main := by
         intro x hx
         have hx' : R⁻¹ • x ∈ Function.support f := hx
         rw [f.support_eq, Metric.mem_ball, dist_eq_norm] at hx'
-        have h1 : ‖(R⁻¹ • x - c) i0‖ ≤ ‖R⁻¹ • x - c‖ := PiLp.norm_apply_le _ _
-        have h2 : (R⁻¹ • x - c) i0 = R⁻¹ * x i0 - 2 := by simp [c]
-        rw [h2, Real.norm_eq_abs] at h1
-        have h3 : |R⁻¹ * x i0 - 2| < 1 := lt_of_le_of_lt h1 hx'
-        have h4 := (abs_lt.1 h3).1
+        have h1 := (PiLp.norm_apply_le (R⁻¹ • x - c) i0).trans_lt hx'
+        change ‖(R⁻¹ • x - c) i0‖ < (1:ℝ) at h1
+        simp [c,Real.norm_eq_abs,abs_lt] at h1
         have h5 : 1 < R⁻¹ * x i0 := by linarith
-        have h6 : R * 1 < R * (R⁻¹ * x i0) := mul_lt_mul_of_pos_left h5 hRpos
-        rw [← mul_assoc, mul_inv_cancel₀ hRpos.ne', one_mul, mul_one] at h6
-        exact h6.le
+        simpa [← mul_assoc,hRpos.ne'] using (mul_lt_mul_of_pos_left h5 hRpos).le
       intro x hx
       have := closure_minimal hsub hcl hx
       exact lt_of_lt_of_le hRpos this

@@ -56,20 +56,10 @@ theorem cyc_ineq (p0 p1 p2 p3 p4 : ℝ) (h0 : 0 ≤ p0) (h1 : 0 ≤ p1) (h2 : 0 
     (h4 : 0 ≤ p4) :
     4 * (p0 * p1 + p1 * p2 + p2 * p3 + p3 * p4 + p4 * p0) ≤ (p0 + p1 + p2 + p3 + p4) ^ 2 := by
   rcases le_total p4 p0 with a | a
-  · nlinarith [sq_nonneg (p0 + p2 - p1 - p3 - p4), mul_nonneg h3 (sub_nonneg.2 a),
-      mul_nonneg h0 h3, mul_nonneg h2 h4]
-  rcases le_total p0 p1 with b | b
-  · nlinarith [sq_nonneg (p1 + p3 - p2 - p4 - p0), mul_nonneg h4 (sub_nonneg.2 b),
-      mul_nonneg h1 h4, mul_nonneg h3 h0]
-  rcases le_total p1 p2 with c | c
-  · nlinarith [sq_nonneg (p2 + p4 - p3 - p0 - p1), mul_nonneg h0 (sub_nonneg.2 c),
-      mul_nonneg h2 h0, mul_nonneg h4 h1]
-  rcases le_total p2 p3 with d | d
-  · nlinarith [sq_nonneg (p3 + p0 - p4 - p1 - p2), mul_nonneg h1 (sub_nonneg.2 d),
-      mul_nonneg h3 h1, mul_nonneg h0 h2]
-  have e : p3 ≤ p4 := by linarith
-  nlinarith [sq_nonneg (p4 + p1 - p0 - p2 - p3), mul_nonneg h2 (sub_nonneg.2 e),
-      mul_nonneg h4 h2, mul_nonneg h1 h3]
+  · nlinarith only [sq_nonneg (p0 + p2 - p1 - p3 - p4),
+      mul_nonneg h3 (sub_nonneg.2 a),mul_nonneg h2 h4]
+  · nlinarith only [sq_nonneg (p4 + p2 - p3 - p1 - p0),
+      mul_nonneg h1 (sub_nonneg.2 a),mul_nonneg h2 h0]
 
 theorem part2 : ∀ P ∈ mixtures 5, 0 ≤ cycleGap P := by
   apply mix_nonneg cycleGap cycleGap_cont cycleGap_lin

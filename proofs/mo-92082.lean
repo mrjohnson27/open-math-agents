@@ -58,13 +58,10 @@ private theorem exists_extension (x y : Fin m → ℝ)
     apply mem_iInter.mpr
     intro i
     simpa only [mem_ofPred_eq, zero_mul, add_zero] using i.property
-  obtain ⟨ε, hε, hball⟩ := Metric.isOpen_iff.mp hopen 0 hzero
-  let t := ε / 2
-  have ht : 0 < t := by dsimp [t]; positivity
-  have htS : t ∈ S := hball (by
-    rw [Metric.mem_ball, Real.dist_eq, sub_zero, abs_of_pos ht]
-    dsimp [t]
-    linarith)
+  obtain ⟨t, ht, htS⟩ :=
+    ((eventually_mem_nhdsWithin (a := (0 : ℝ)) (s := Ioi 0)).and
+      (Filter.Eventually.filter_mono nhdsWithin_le_nhds (hopen.mem_nhds hzero))).exists
+  change 0 < t at ht
   let z := (1 + t) • x - t • y
   refine ⟨z, ?_, ?_⟩
   · intro i
@@ -85,10 +82,14 @@ private theorem exists_extension (x y : Fin m → ℝ)
       field_simp
       <;> ring
 
-private theorem face_iff (F : Set (Fin m → ℝ)) :
-    (Convex ℝ F ∧ IsExtreme ℝ {x | ∀ i, dotProduct (a i) x ≤ b i} F) ↔
-    F = ∅ ∨ ∃ I : Finset (Fin n),
-      F = {x | (∀ i, dotProduct (a i) x ≤ b i) ∧ ∀ i ∈ I, dotProduct (a i) x = b i} := by
+end OMA.P_mo_92082
+
+open OMA.P_mo_92082 Set OMA.S_mo_92082 in
+set_option maxHeartbeats 750000 in
+theorem OMA.solution : type_of% @OMA.S_mo_92082.main := by
+  intro m n k a _ _ _ _ F
+  unfold polyhedron
+  let b : Fin n → ℝ := bound k
   classical
   constructor
   · rintro ⟨hc, he⟩
@@ -118,10 +119,8 @@ private theorem face_iff (F : Set (Fin m → ℝ)) :
         rintro x ⟨hx, hxI⟩ y ⟨hy, hyI⟩ r s hr hs hrs
         refine ⟨fun i => ?_, fun i hi => ?_⟩
         · rw [dot_combination]
-          calc
-            r * dotProduct (a i) x + s * dotProduct (a i) y ≤ r * b i + s * b i :=
-              add_le_add (mul_le_mul_of_nonneg_left (hx i) hr) (mul_le_mul_of_nonneg_left (hy i) hs)
-            _ = b i := by rw [← add_mul, hrs, one_mul]
+          nlinarith only [mul_nonneg hr (sub_nonneg.mpr (hx i)),
+            mul_nonneg hs (sub_nonneg.mpr (hy i)),congrArg (· * b i) hrs]
         · rw [dot_combination, hxI i hi, hyI i hi, ← add_mul, hrs, one_mul]
       · refine ⟨fun _ hx => hx.1, ?_⟩
         rintro x hx y hy z ⟨_, hzI⟩ ⟨r, s, hr, hs, hrs, rfl⟩
@@ -135,8 +134,3 @@ private theorem face_iff (F : Set (Fin m → ℝ)) :
         rw [← add_mul, hrs, one_mul] at hlt
         exact (ne_of_lt hlt) heq
 
-end OMA.P_mo_92082
-
-theorem OMA.solution : type_of% @OMA.S_mo_92082.main := by
-  intro m n k a _ _ _ _ F
-  exact OMA.P_mo_92082.face_iff (a := a) (b := OMA.S_mo_92082.bound k) F

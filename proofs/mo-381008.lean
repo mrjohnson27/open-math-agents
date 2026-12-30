@@ -49,19 +49,10 @@ theorem pairing_inj (m : ℕ) : Function.Injective (pairing m) := by
     funext fun z => DFunLike.congr_fun he z
   exact R.injective (DFunLike.coe_injective ((denseOrderZero m).equalizer (R u).continuous (R v).continuous he'))
 
-theorem full : ∀ (m : ℕ) (s t : Set ℝ) (hs : MeasurableSet s) (ht : MeasurableSet t) (hst : s ⊆ t)
-    (X : Type*) [NormedAddCommGroup X] [NormedSpace ℝ X]
-    (J : X →L[ℝ] Space (volume.restrict s)) (hJ : Function.Injective J) (hc : IsCompactOperator J),
-    (∃ (e : Space (volume.restrict s) →ₗᵢ[ℝ] Space (volume.restrict t))
-       (g : Space (volume.restrict t) →ₗᵢ[ℝ] LineL2)
-       (N : Space (volume.restrict t) →L[ℝ] StrongDual ℝ (sobolev m)),
-       (∀ f, ⇑(e f) =ᵐ[volume.restrict t] s.indicator (⇑f)) ∧
-       (∀ f, ⇑(g f) =ᵐ[volume] t.indicator (⇑f)) ∧
-       Function.Injective (e ∘ J) ∧ IsCompactOperator (e ∘ J) ∧
-       Function.Injective (g ∘ e ∘ J) ∧ IsCompactOperator (g ∘ e ∘ J) ∧
-       Function.Injective N ∧ (∀ f z, N f z = inner ℝ (g f) (orderZero m z))) ∧
-    (∀ (F : Submodule ℝ LineL2) [FiniteDimensional ℝ F],
-       Function.Injective F.subtypeL ∧ IsCompactOperator F.subtypeL) := by
+end OMA.S_mo_381008
+
+open OMA.S_mo_381008 in
+theorem OMA.solution : type_of% @OMA.S_mo_381008.main := by
   intro m s t hs ht hst X _ _ J hJ hc
   obtain ⟨e,he⟩ := hasExtension (volume.restrict s) (volume.restrict t) s hs (by
     rw [Measure.restrict_restrict hs,Set.inter_eq_left.mpr hst])
@@ -72,8 +63,3 @@ theorem full : ∀ (m : ℕ) (s t : Set ℝ) (hs : MeasurableSet s) (ht : Measur
     (pairing_inj m).comp g.injective,fun _ _ => rfl⟩,?_⟩
   intro F hF
   exact ⟨Subtype.val_injective,isCompactOperator_of_locallyCompactSpace_rng F.subtypeL⟩
-
-end OMA.S_mo_381008
-
-theorem OMA.solution : type_of% @OMA.S_mo_381008.main := by
-  exact OMA.S_mo_381008.full

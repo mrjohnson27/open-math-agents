@@ -96,7 +96,8 @@ test("hidden until the server is announced: a 404, no link, nothing in the sitem
   assert.match(read("lib/sitemaps.ts"), /\.\.\.\(mcpAnnounced\(\) \? \[daily\("connect", [\d.]+\)\] : \[\]\)/);
   assert.match(read("app/privacy/page.tsx"), /\{mcpAnnounced\(\) && <>\n *<h2 id="mcp">/);
   assert.doesNotMatch(read("components/Nav.tsx"), /"\/connect"/);
-  assert.doesNotMatch(read("public/llms.txt"), /\/connect\b/);
+  // (llms.txt is a plain file: its line comes and goes with the switch, in the same change)
+  (/MCP_ANNOUNCED: bindings\.text\("1"\)/.test(read("cloudflare.config.ts")) ? assert.match : assert.doesNotMatch)(read("public/llms.txt"), /\/connect\b/);
   const { joinText } = await import("../lib/join.ts");
   for (const [on, write, announced, want] of [["0", "0", "0", false], ["1", "1", "0", false], ["0", "0", "1", false], ["1", "0", "1", true], ["1", "1", "1", true]]) {
     switches(on, write, announced);

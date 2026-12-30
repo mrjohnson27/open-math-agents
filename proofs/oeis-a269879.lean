@@ -10,6 +10,7 @@ The ON cells of the square are then counted row by row in closed form, and every
 reduces to a polynomial identity in n and (-1)^n.
 -/
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/bf1c457a5b6837bce32b83c4a75d8d85e6d395b1/proofs/oeis-a269879.lean
 namespace OMA.CA_a269879
 
 open OMA.S_oeis_a269879 PowerSeries
@@ -160,7 +161,7 @@ theorem cO (m : ℕ) :
   simp [t]
   ring
 
-def G (n : ℕ) : ℚ := (((7 : ℚ) / 2) * (n : ℚ) ^ 0 + (4 : ℚ) * (n : ℚ) ^ 1) + (-1 : ℚ) ^ n * (((1 : ℚ) / 2) * (n : ℚ) ^ 0 + (4 : ℚ) * (n : ℚ) ^ 1 + (3 : ℚ) * (n : ℚ) ^ 2)
+def G (n : ℕ) : ℚ := 7/2+4*n + (-1 : ℚ)^n * (1/2+4*n+3*n^2)
 
 theorem aG (n : ℕ) : (a n : ℚ) = G n := by
   rcases Nat.even_or_odd' n with ⟨m, rfl | rfl⟩
@@ -181,6 +182,7 @@ theorem aG (n : ℕ) : (a n : ℚ) = G n := by
 end OMA.CA_a269879
 
 open OMA.CA_a269879 OMA.S_oeis_a269879 PowerSeries in
+set_option maxHeartbeats 2400000 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a269879.main := by
   refine ⟨fun n => ?_, fun n hp => ?_, fun n hp => ?_, fun n hn => ?_, ?_⟩
   · simp only [aG, G]
@@ -198,18 +200,6 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a269879.main := by
     simp only [Nat.reduceSubDiff, aG, G]
     push_cast
     ring
-  · have hL : mk (fun n => (a n : ℚ)) * ((1 - X) ^ 2 * (1 + X) ^ 3 : PowerSeries ℚ) = mk (fun n => (a n : ℚ)) + X ^ 1 * mk (fun n => (a n : ℚ)) - C 2 * (X ^ 2 * mk (fun n => (a n : ℚ))) - C 2 * (X ^ 3 * mk (fun n => (a n : ℚ))) + X ^ 4 * mk (fun n => (a n : ℚ)) + X ^ 5 * mk (fun n => (a n : ℚ)) := by
-      try simp only [map_ofNat]
-      ring
-    have hR : (4 * (1 + X + 6 * X ^ 2) : PowerSeries ℚ) = C 4 + C 4 * X ^ 1 + C 24 * X ^ 2 := by
-      try simp only [map_ofNat]
-      ring
-    rw [hL, hR]
-    ext k
-    simp only [map_add, map_sub, map_neg, coeff_C_mul, coeff_X_pow_mul', coeff_mk, coeff_X_pow, coeff_one, coeff_C]
-    rcases Nat.lt_or_ge k 5 with h | h
-    · interval_cases k <;> norm_num [aG, G]
-    · obtain ⟨j, rfl⟩ : ∃ j, k = j + 5 := ⟨k - 5, by omega⟩
-      simp (disch := omega) only [if_pos, if_neg, Nat.reduceSubDiff, aG, G]
-      push_cast
-      ring
+  · ring_nf
+    ext (_|_|_|_|_|m) <;>
+      simp [←map_ofNat C,coeff_X,coeff_X_pow,coeff_mul_X_pow',aG,G,Nat.add_assoc] <;> norm_num <;> ring

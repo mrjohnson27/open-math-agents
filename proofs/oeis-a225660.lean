@@ -19,7 +19,7 @@ theorem le_foldr_max (s : List ℕ) (x : ℕ) (h : x ∈ s) : x ≤ s.foldr max 
     rw [List.foldr_cons]
     rcases List.mem_cons.mp h with h' | h'
     · rw [h']; exact le_max_left _ _
-    · exact le_trans (ih h') (le_max_right _ _)
+    · grind
 
 theorem foldr_max_eq (s : List ℕ) (M : ℕ) (h1 : ∀ x ∈ s, x ≤ M) (h2 : M ∈ s) :
     s.foldr max 0 = M :=
@@ -97,18 +97,9 @@ theorem F_perm (s t : List ℕ) (h : s.Perm t) : F s = F t := by
 
 theorem F_swap (p q : ℕ) : F [p, q] = F [q, p] := F_perm _ _ (List.Perm.swap q p [])
 
-theorem cnt_cons (x i : ℕ) (l : List ℕ) : (x :: l).count i = l.count i + if x = i then 1 else 0 := by
-  by_cases h : x = i
-  · subst h; simp
-  · simp [h]
+theorem cnt_cons (x i : ℕ) (l : List ℕ) : (x :: l).count i = l.count i + if x = i then 1 else 0 := by grind
 
-theorem cnt_rep (n c i : ℕ) : (List.replicate n c).count i = if c = i then n else 0 := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    show (c :: List.replicate n c).count i = _
-    rw [cnt_cons, ih]
-    split_ifs <;> omega
+theorem cnt_rep (n c i : ℕ) : (List.replicate n c).count i = if c = i then n else 0 := by grind
 
 /-! The cycle set: the 2-cycle and the 6-cycle. -/
 
@@ -152,11 +143,6 @@ theorem D_succ (V : List ℕ) (k : ℕ) (hV : V ∉ Z) (h : D (F V) k) : D V (k 
   | zero => exact hV
   | succ i => exact h.2 i (by omega)
 
-theorem D_pred (W : List ℕ) (k : ℕ) (hW : W ∉ Z) (h : D W k) : ∃ k', k = k' + 1 ∧ D (F W) k' := by
-  cases k with
-  | zero => exact absurd h.1 hW
-  | succ k' => exact ⟨k', rfl, h.1, fun i hi => h.2 (i + 1) (by omega)⟩
-
 theorem sInf_of_D (V : List ℕ) (k : ℕ) (h : D V k) :
     sInf {i | ∃ j, i < j ∧ F^[i] V = F^[j] V} = k := by
   have hmem : ∃ j, k < j ∧ F^[k] V = F^[j] V :=
@@ -175,10 +161,7 @@ theorem sInf_of_D (V : List ℕ) (k : ℕ) (h : D V k) :
     | zero => simp
     | succ N ih =>
       rw [show (d + 1) * (N + 1) = (d + 1) * N + (d + 1) by ring, Function.iterate_add_apply, hW, ih]
-  have hge : k ≤ (d + 1) * k + i := by
-    have := Nat.mul_le_mul (Nat.le_add_left 1 d) (le_refl k)
-    rw [Nat.one_mul] at this
-    omega
+  have hge : k ≤ (d + 1) * k + i := by grind
   have hZ := iter_Z V k h.1 _ hge
   rw [Function.iterate_add_apply, hWk k] at hZ
   exact h.2 i hik hZ
@@ -238,18 +221,14 @@ theorem Ev_two (V W X : List ℕ) (hV : V ∉ Z) (h1 : F V = W) (hW : W ∉ Z) (
 /-! Explicit counting steps. -/
 
 theorem F_pq (p r : ℕ) : F [p, p + 1 + r] = List.replicate p 0 ++ 1 :: (List.replicate r 0 ++ [1]) := by
-  have e1 : [p, p + 1 + r].count p = 1 := by
-    simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
-  have e2 : [p, p + 1 + r].count (p + 1 + r) = 1 := by
-    simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
-  have hz1 : ∀ i, 0 ≤ i → i < 0 + p → [p, p + 1 + r].count i = 0 := by
-    intro i _ h; simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
-  have hz2 : ∀ i, 0 + p + 1 ≤ i → i < 0 + p + 1 + r → [p, p + 1 + r].count i = 0 := by
-    intro i h1 h2; simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
+  have e1 : [p, p + 1 + r].count p = 1 := by grind
+  have e2 : [p, p + 1 + r].count (p + 1 + r) = 1 := by grind
+  have hz1 : ∀ i, 0 ≤ i → i < 0 + p → [p, p + 1 + r].count i = 0 := by grind
+  have hz2 : ∀ i, 0 + p + 1 ≤ i → i < 0 + p + 1 + r → [p, p + 1 + r].count i = 0 := by grind
   rw [F_of_max _ (p + 1 + r) (by intro x hx; simp at hx; omega) (by simp),
     show p + 1 + r + 1 = p + 1 + (r + 1) by omega, seg_split3, seg_const _ 0 0 p hz1,
     seg_last _ (0 + p + 1) r hz2]
-  simp only [Nat.zero_add, e1, e2]
+  grind
 
 theorem F_ind2 (p r : ℕ) : F (List.replicate p 0 ++ 1 :: (List.replicate r 0 ++ [1])) = [p + r, 2] := by
   rw [F_of_max _ 1 (by intro x hx; simp at hx; omega) (by simp), seg_two]
@@ -257,10 +236,8 @@ theorem F_ind2 (p r : ℕ) : F (List.replicate p 0 ++ 1 :: (List.replicate r 0 +
   simp
 
 theorem F_pp (p : ℕ) : F [p, p] = List.replicate p 0 ++ [2] := by
-  have e : [p, p].count p = 2 := by
-    simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
-  have hz : ∀ i, 0 ≤ i → i < 0 + p → [p, p].count i = 0 := by
-    intro i _ h; simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
+  have e : [p, p].count p = 2 := by simp
+  have hz : ∀ i, 0 ≤ i → i < 0 + p → [p, p].count i = 0 := by grind
   rw [F_of_max _ p (by intro x hx; simp at hx; omega) (by simp), seg_last _ 0 p hz]
   simp only [Nat.zero_add, e]
 
@@ -270,14 +247,12 @@ theorem F_rep2 (p : ℕ) : F (List.replicate p 0 ++ [2]) = [p, 0, 1] := by
   simp
 
 theorem F_p01 (p : ℕ) : F [p + 2, 0, 1] = 1 :: 1 :: (List.replicate p 0 ++ [1]) := by
-  have hz : ∀ i, 2 ≤ i → i < 2 + p → [p + 2, 0, 1].count i = 0 := by
-    intro i h1 h2; simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
+  have hz : ∀ i, 2 ≤ i → i < 2 + p → [p + 2, 0, 1].count i = 0 := by grind
   have e0 : [p + 2, 0, 1].count 0 = 1 := by
     simp [cnt_cons]
   have e1 : [p + 2, 0, 1].count 1 = 1 := by
     simp [cnt_cons]
-  have e2 : [p + 2, 0, 1].count (2 + p) = 1 := by
-    simp only [cnt_cons, List.count_nil]; (try split_ifs) <;> omega
+  have e2 : [p + 2, 0, 1].count (2 + p) = 1 := by grind
   rw [F_of_max _ (p + 2) (by intro x hx; simp at hx; omega) (by simp), seg_head2 _ p hz]
   simp only [e0, e1, e2]
 
@@ -301,7 +276,7 @@ theorem Ev_m2 (m : ℕ) : Ev [m + 3, 2] := by
     have h2 : F (List.replicate 2 0 ++ 1 :: (List.replicate (m + 1) 0 ++ [1])) = [m + 3, 2] := by
       rw [F_ind2, show 2 + (m + 1) = m + 3 by omega]
     refine Ev_two _ _ _ ?_ h1 ?_ h2 ih
-    · exact notZ_ent _ (m + 1 + 3) (by simp) (by omega)
+    · tauto
     · exact notZ_len _ (by simp)
 
 theorem Ev_m2' (m : ℕ) (h : 3 ≤ m) : Ev [m, 2] := by
@@ -327,10 +302,10 @@ theorem Ev_pp (s : ℕ) : Ev [s + 2 + 2, s + 2 + 2] := by
       exact Ev_qp 3 r (by omega)
   have h2 : Ev [s + 2 + 2, 0, 1] := by
     refine Ev_two _ _ _ ?_ (F_p01 (s + 2)) ?_ (F_11 (s + 2)) h4
-    · exact notZ_ent _ (s + 2 + 2) (by simp) (by omega)
+    · tauto
     · exact notZ_len _ (by simp <;> omega)
   refine Ev_two _ _ _ ?_ (F_pp _) ?_ (F_rep2 _) h2
-  · exact notZ_ent _ (s + 2 + 2) (by simp) (by omega)
+  · tauto
   · exact notZ_len _ (by simp <;> omega)
 
 theorem T2E (p q : ℕ) (h : 4 ≤ p + q) : Ev [p, q] := by
@@ -384,13 +359,10 @@ theorem main_odd (n : ℕ) (hn : 9 < n) : Odd (a n) := by
   have hsum := count01 S hlt
   have hlen : 4 ≤ S.length := by
     have hl : n < 2 ^ (Nat.digits 2 n).length := Nat.lt_base_pow_length_digits (by norm_num)
-    have hSl : S.length = (Nat.digits 2 n).length := by rw [hS, List.length_reverse]
+    have hSl : S.length = (Nat.digits 2 n).length := by grind
     by_contra hc
     have h8 : 2 ^ (Nat.digits 2 n).length ≤ 2 ^ 3 := Nat.pow_le_pow_right (by norm_num) (by omega)
-    have : n < 8 := by
-      calc n < 2 ^ (Nat.digits 2 n).length := hl
-        _ ≤ 2 ^ 3 := h8
-        _ = 8 := by norm_num
+    have : n < 8 := by omega
     omega
   by_cases hZ : S ∈ Z
   · exfalso

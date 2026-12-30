@@ -10,9 +10,9 @@ For rotations `y, z`, `tauM y z` is a polynomial in their entries with
 `tauM (R p) (R q) = 2 Re (p q p⁻¹ q⁻¹)`, so `tauM y z ^ 2 = 1 + tr (y z y⁻¹ z⁻¹)` (`tau_sq`).
 On the fibre over `w` it therefore takes only the values `± √(1 + tr w)`.
 
-If `w = R q` with `Re q > 0` and `w ≠ 1`, take `a = 1 + q`, a pure quaternion `n` orthogonal to
-`Im q`, and `u = Im q`. Then `(R a, R n)` and `(R (a u), R n)` both lie in the fibre over `w`,
-with `tauM = 2 Re q` and `-2 Re q` respectively. By the intermediate value theorem a connected
+For either lift `q` of a nonidentity rotation, take `p = 1 + q` and any nonzero pure quaternion
+`n` perpendicular to the imaginary part of `q`. Then `(RN p, RN n)` lies in the fibre, with
+`tauM = 2 Re q`. Changing the lift to `-q` reverses the sign. By the intermediate value theorem a connected
 fibre would contain a point with `tauM = 0`, which is impossible when `tr w > -1`.
 -/
 
@@ -235,24 +235,6 @@ lemma comm_plus (q0 q1 q2 q3 n1 n2 n3 : ℝ) (hq : q0^2+q1^2+q2^2+q3^2 = 1)
   · simp
     linear_combination (-n1^2*q3 - n2^2*q3 - n3^2*q3) * hq + (2*n1*q2 - 2*n2*q1 - 2*n3*q0 - 2*n3) * hp
 
-lemma comm_minus (q0 q1 q2 q3 n1 n2 n3 : ℝ) (hq : q0^2+q1^2+q2^2+q3^2 = 1)
-    (hp : n1*q1+n2*q2+n3*q3 = 0) :
-    ((mkQ (1+q0) (q1) (q2) (q3)) * (mkQ 0 q1 q2 q3)) * (mkQ 0 n1 n2 n3) *
-      star ((mkQ (1+q0) (q1) (q2) (q3)) * (mkQ 0 q1 q2 q3)) * star (mkQ (0) (n1) (n2) (n3)) =
-    (-(Quaternion.normSq ((mkQ (1+q0) (q1) (q2) (q3)) * (mkQ 0 q1 q2 q3)) *
-      Quaternion.normSq (mkQ (0) (n1) (n2) (n3)))) • (mkQ (q0) (q1) (q2) (q3)) := by
-  rw [normSq_eq, normSq_eq]
-  ext
-  · simp
-    linear_combination (n1^2*q0*q1^2 + n1^2*q0*q2^2 + n1^2*q0*q3^2 + 3*n1^2*q1^2 + n1^2*q2^2 + n1^2*q3^2 + 4*n1*n2*q1*q2 + 4*n1*n3*q1*q3 + n2^2*q0*q1^2 + n2^2*q0*q2^2 + n2^2*q0*q3^2 + n2^2*q1^2 + 3*n2^2*q2^2 + n2^2*q3^2 + 4*n2*n3*q2*q3 + n3^2*q0*q1^2 + n3^2*q0*q2^2 + n3^2*q0*q3^2 + n3^2*q1^2 + n3^2*q2^2 + 3*n3^2*q3^2) * hq + (4*n1*q0*q1 - 2*n1*q1^3 - 2*n1*q1*q2^2 - 2*n1*q1*q3^2 + 4*n1*q1 + 4*n2*q0*q2 - 2*n2*q1^2*q2 - 2*n2*q2^3 - 2*n2*q2*q3^2 + 4*n2*q2 + 4*n3*q0*q3 - 2*n3*q1^2*q3 - 2*n3*q2^2*q3 - 2*n3*q3^3 + 4*n3*q3) * hp
-  · simp
-    linear_combination (n1^2*q1^3 + n1^2*q1*q2^2 + n1^2*q1*q3^2 + 2*n1*n2*q1*q3 - 2*n1*n3*q1*q2 + n2^2*q1^3 + n2^2*q1*q2^2 + n2^2*q1*q3^2 + 2*n2^2*q2*q3 - 2*n2*n3*q2^2 + 2*n2*n3*q3^2 + n3^2*q1^3 + n3^2*q1*q2^2 + n3^2*q1*q3^2 - 2*n3^2*q2*q3) * hq + (2*n1*q0*q1^2 + 2*n1*q0*q2^2 + 2*n1*q0*q3^2 + 2*n1*q1^2 + 2*n1*q2^2 + 2*n1*q3^2 + 4*n2*q0*q3 - 2*n2*q1^2*q3 - 2*n2*q2^2*q3 - 2*n2*q3^3 + 4*n2*q3 - 4*n3*q0*q2 + 2*n3*q1^2*q2 + 2*n3*q2^3 + 2*n3*q2*q3^2 - 4*n3*q2) * hp
-  · simp
-    linear_combination (n1^2*q1^2*q2 - 2*n1^2*q1*q3 + n1^2*q2^3 + n1^2*q2*q3^2 - 2*n1*n2*q2*q3 + 2*n1*n3*q1^2 - 2*n1*n3*q3^2 + n2^2*q1^2*q2 + n2^2*q2^3 + n2^2*q2*q3^2 + 2*n2*n3*q1*q2 + n3^2*q1^2*q2 + 2*n3^2*q1*q3 + n3^2*q2^3 + n3^2*q2*q3^2) * hq + (-4*n1*q0*q3 + 2*n1*q1^2*q3 + 2*n1*q2^2*q3 + 2*n1*q3^3 - 4*n1*q3 + 2*n2*q0*q1^2 + 2*n2*q0*q2^2 + 2*n2*q0*q3^2 + 2*n2*q1^2 + 2*n2*q2^2 + 2*n2*q3^2 + 4*n3*q0*q1 - 2*n3*q1^3 - 2*n3*q1*q2^2 - 2*n3*q1*q3^2 + 4*n3*q1) * hp
-  · simp
-    linear_combination (n1^2*q1^2*q3 + 2*n1^2*q1*q2 + n1^2*q2^2*q3 + n1^2*q3^3 - 2*n1*n2*q1^2 + 2*n1*n2*q2^2 + 2*n1*n3*q2*q3 + n2^2*q1^2*q3 - 2*n2^2*q1*q2 + n2^2*q2^2*q3 + n2^2*q3^3 - 2*n2*n3*q1*q3 + n3^2*q1^2*q3 + n3^2*q2^2*q3 + n3^2*q3^3) * hq + (4*n1*q0*q2 - 2*n1*q1^2*q2 - 2*n1*q2^3 - 2*n1*q2*q3^2 + 4*n1*q2 - 4*n2*q0*q1 + 2*n2*q1^3 + 2*n2*q1*q2^2 + 2*n2*q1*q3^2 - 4*n2*q1 + 2*n3*q0*q1^2 + 2*n3*q0*q2^2 + 2*n3*q0*q3^2 + 2*n3*q1^2 + 2*n3*q2^2 + 2*n3*q3^2) * hp
-
-
 /-! ### `SO(3)` is connected -/
 
 lemma continuous_rot {X : Type*} [TopologicalSpace X] {a b c d : X → ℝ} (ha : Continuous a)
@@ -350,100 +332,60 @@ lemma RN_smul (r : ℝ) (q : Quaternion ℝ) (hr : r ≠ 0) : RN (r • q) = RN 
 
 /-! ### Every fibre over `w ≠ 1` with `tr w > -1` is disconnected -/
 
+set_option maxHeartbeats 900000 in
 lemma fiber_not_preconnected (w : SO3) (h1 : -1 < Matrix.trace (w : Matrix (Fin 3) (Fin 3) ℝ))
     (h2 : w ≠ 1) : ¬ PreconnectedSpace (fiber w) := by
   intro hpc
   obtain ⟨a, b, c, d, hu, hr⟩ := rot_surj w
-  have htr : Matrix.trace (w : Matrix (Fin 3) (Fin 3) ℝ) = 4 * a ^ 2 - 1 := by
-    rw [← hr]; simp [rot, Matrix.trace_fin_three]; linear_combination (-1 : ℝ) * hu
-  have ha0 : a ≠ 0 := by
-    intro h; rw [htr, h] at h1; norm_num at h1
-  obtain ⟨q0, q1, q2, q3, hq, hqw, hq0⟩ : ∃ q0 q1 q2 q3 : ℝ, q0^2+q1^2+q2^2+q3^2 = 1 ∧
-      rot q0 q1 q2 q3 = w ∧ 0 < q0 := by
-    rcases lt_or_gt_of_ne ha0 with hneg | hpos
-    · refine ⟨-a, -b, -c, -d, by linear_combination hu, ?_, by linarith⟩
-      rw [← hr]; ext i j; fin_cases i <;> fin_cases j <;> simp [rot]
-    · exact ⟨a, b, c, d, hu, hr, hpos⟩
-  have hv : q1 ≠ 0 ∨ q2 ≠ 0 ∨ q3 ≠ 0 := by
-    by_contra hc
-    simp only [not_or, not_not] at hc
-    obtain ⟨e1, e2, e3⟩ := hc
-    apply h2
-    apply Subtype.ext
-    rw [← hqw, e1, e2, e3]
-    rw [e1, e2, e3] at hq
-    ext i j; fin_cases i <;> fin_cases j <;> simp [rot] <;> linear_combination hq
-  obtain ⟨n1, n2, n3, hn, hperp⟩ : ∃ n1 n2 n3 : ℝ, mkQ 0 n1 n2 n3 ≠ 0 ∧
-      n1 * q1 + n2 * q2 + n3 * q3 = 0 := by
-    by_cases h12 : q1 = 0 ∧ q2 = 0
-    · refine ⟨1, 0, 0, ?_, by rw [h12.1]; ring⟩
-      intro h; rw [show (0 : Quaternion ℝ) = mkQ 0 0 0 0 from rfl] at h; have := congrArg (fun x : Quaternion ℝ => x.imI) h; simp at this
-    · refine ⟨q2, -q1, 0, ?_, by ring⟩
-      intro h; apply h12
-      rw [show (0 : Quaternion ℝ) = mkQ 0 0 0 0 from rfl] at h
-      have e1 := congrArg (fun x : Quaternion ℝ => x.imI) h
-      have e2 := congrArg (fun x : Quaternion ℝ => x.imJ) h
-      simp at e1 e2
-      exact ⟨by linarith, e1⟩
-  have hA : mkQ (1 + q0) q1 q2 q3 ≠ 0 := by
-    intro h; rw [show (0 : Quaternion ℝ) = mkQ 0 0 0 0 from rfl] at h; have := congrArg (fun x : Quaternion ℝ => x.re) h; simp at this; linarith
-  have hU : mkQ 0 q1 q2 q3 ≠ 0 := by
-    intro h
-    rw [show (0 : Quaternion ℝ) = mkQ 0 0 0 0 from rfl] at h
-    have e1 := congrArg (fun x : Quaternion ℝ => x.imI) h
-    have e2 := congrArg (fun x : Quaternion ℝ => x.imJ) h
-    have e3 := congrArg (fun x : Quaternion ℝ => x.imK) h
-    simp at e1 e2 e3
-    rcases hv with h' | h' | h'
-    · exact h' e1
-    · exact h' e2
-    · exact h' e3
-  have hA2 : mkQ (1 + q0) q1 q2 q3 * mkQ 0 q1 q2 q3 ≠ 0 := mul_ne_zero hA hU
-  have hQ1 : Quaternion.normSq (mkQ q0 q1 q2 q3) = 1 := by rw [normSq_eq]; simpa using hq
-  have hRQ : RN (mkQ q0 q1 q2 q3) = w := by rw [RN_of_unit hQ1]; exact hqw
-  have hNA : Quaternion.normSq (mkQ (1 + q0) q1 q2 q3) ≠ 0 := by simpa using hA
-  have hNA2 : Quaternion.normSq (mkQ (1 + q0) q1 q2 q3 * mkQ 0 q1 q2 q3) ≠ 0 := by simpa using hA2
-  have hNn : Quaternion.normSq (mkQ 0 n1 n2 n3) ≠ 0 := by simpa using hn
-  have hplus := comm_plus q0 q1 q2 q3 n1 n2 n3 hq hperp
-  have hminus := comm_minus q0 q1 q2 q3 n1 n2 n3 hq hperp
-  have memP : ((⟨RN (mkQ (1 + q0) q1 q2 q3), RN_mem hA⟩ : SO3), (⟨RN (mkQ 0 n1 n2 n3), RN_mem hn⟩ : SO3))
-      ∈ fiber w := by
-    show _ * _ * _⁻¹ * _⁻¹ = w
-    apply Subtype.ext
-    rw [coe_comm]
-    show RN _ * RN _ * (RN _)ᵀ * (RN _)ᵀ = _
-    rw [← RN_star, ← RN_star, ← RN_mul, ← RN_mul, ← RN_mul, hplus,
-      RN_smul _ _ (mul_ne_zero hNA hNn), hRQ]
-  have memM : ((⟨RN (mkQ (1 + q0) q1 q2 q3 * mkQ 0 q1 q2 q3), RN_mem hA2⟩ : SO3),
-      (⟨RN (mkQ 0 n1 n2 n3), RN_mem hn⟩ : SO3)) ∈ fiber w := by
-    show _ * _ * _⁻¹ * _⁻¹ = w
-    apply Subtype.ext
-    rw [coe_comm]
-    show RN _ * RN _ * (RN _)ᵀ * (RN _)ᵀ = _
-    rw [← RN_star, ← RN_star, ← RN_mul, ← RN_mul, ← RN_mul, hminus,
-      RN_smul _ _ (neg_ne_zero.mpr (mul_ne_zero hNA2 hNn)), hRQ]
   let g : fiber w → ℝ := fun p => tauM (p.1.1 : Matrix (Fin 3) (Fin 3) ℝ) (p.1.2 : Matrix (Fin 3) (Fin 3) ℝ)
   have hg : Continuous g := continuous_tauM.comp
     ((continuous_subtype_val.comp (continuous_fst.comp continuous_subtype_val)).prodMk
       (continuous_subtype_val.comp (continuous_snd.comp continuous_subtype_val)))
-  have gP : g ⟨_, memP⟩ = 2 * q0 := by
-    have h := tau_RN _ _ hA hn
-    rw [hplus] at h
-    simp only [Quaternion.re_smul, mkQ_re, smul_eq_mul] at h
-    show tauM (RN (mkQ (1 + q0) q1 q2 q3)) (RN (mkQ 0 n1 n2 n3)) = 2 * q0
-    have hne := mul_ne_zero hNA hNn
-    field_simp at h ⊢
-    linear_combination h
-  have gM : g ⟨_, memM⟩ = -(2 * q0) := by
-    have h := tau_RN _ _ hA2 hn
-    rw [hminus] at h
-    simp only [Quaternion.re_smul, mkQ_re, smul_eq_mul] at h
-    show tauM (RN (mkQ (1 + q0) q1 q2 q3 * mkQ 0 q1 q2 q3)) (RN (mkQ 0 n1 n2 n3)) = -(2 * q0)
-    have hne := mul_ne_zero hNA2 hNn
-    field_simp at h ⊢
-    linear_combination h
-  obtain ⟨p, hp0⟩ : (0 : ℝ) ∈ Set.range g :=
-    intermediate_value_univ ⟨_, memM⟩ ⟨_, memP⟩ hg ⟨by rw [gM]; linarith, by rw [gP]; linarith⟩
+  have point (t x y z : ℝ) (h : t^2+x^2+y^2+z^2 = 1) (e : rot t x y z = w) :
+      2*t ∈ Set.range g := by
+    have zero (a b c d : ℝ) : mkQ a b c d = 0 ↔ a = 0 ∧ b = 0 ∧ c = 0 ∧ d = 0 := by
+      rw [show (0 : Quaternion ℝ) = mkQ 0 0 0 0 from rfl]
+      constructor
+      · intro e
+        unfold mkQ at e
+        injection e with e1 e2 e3 e4
+        exact ⟨e1,e2,e3,e4⟩
+      · rintro ⟨rfl,rfl,rfl,rfl⟩; rfl
+    obtain ⟨i,j,k,hn,hp⟩ : ∃ i j k : ℝ, mkQ 0 i j k ≠ 0 ∧ i*x+j*y+k*z = 0 := by
+      by_cases hx : x = 0
+      · exact ⟨1,0,0,by simp [zero],by simp [hx]⟩
+      · exact ⟨y,-x,0,by simp [zero,hx],by ring⟩
+    have ha : mkQ (1+t) x y z ≠ 0 := by
+      intro he
+      obtain ⟨et,ex,ey,ez⟩ := (zero _ _ _ _).mp he
+      apply h2
+      apply Subtype.ext
+      rw [← e,ex,ey,ez,show t = -1 by linarith]
+      ext a b; fin_cases a <;> fin_cases b <;> norm_num [rot]
+    have hc := comm_plus t x y z i j k h hp
+    have hnz : Quaternion.normSq (mkQ (1+t) x y z) * Quaternion.normSq (mkQ 0 i j k) ≠ 0 :=
+      mul_ne_zero (by simpa using ha) (by simpa using hn)
+    refine ⟨⟨(⟨_,RN_mem ha⟩,⟨_,RN_mem hn⟩),?_⟩,?_⟩
+    · show _ * _ * _⁻¹ * _⁻¹ = w
+      apply Subtype.ext
+      rw [coe_comm]
+      show RN _ * RN _ * (RN _)ᵀ * (RN _)ᵀ = _
+      rw [← RN_star,← RN_star,← RN_mul,← RN_mul,← RN_mul,hc,RN_smul _ _ hnz,
+        RN_of_unit (by rw [normSq_eq]; simpa using h)]
+      exact e
+    · have ht := tau_RN _ _ ha hn
+      rw [hc] at ht
+      simp only [Quaternion.re_smul,mkQ_re,smul_eq_mul] at ht
+      show tauM (RN _) (RN _) = 2*t
+      apply mul_right_cancel₀ hnz
+      linear_combination ht
+  obtain ⟨P,hP⟩ := point a b c d hu hr
+  obtain ⟨M,hM⟩ := point (-a) (-b) (-c) (-d) (by simpa using hu) (by
+    rw [←hr]; ext i j; fin_cases i <;> fin_cases j <;> simp [rot])
+  obtain ⟨p,hp0⟩ : (0:ℝ) ∈ Set.range g := by
+    rcases le_total 0 a with h|h
+    · exact intermediate_value_univ M P hg ⟨by linarith,by linarith⟩
+    · exact intermediate_value_univ P M hg ⟨by linarith,by linarith⟩
   have hsq := tau_sq p.1.1 p.1.2
   have hpw : p.1.1 * p.1.2 * p.1.1⁻¹ * p.1.2⁻¹ = w := p.2
   rw [hpw] at hsq

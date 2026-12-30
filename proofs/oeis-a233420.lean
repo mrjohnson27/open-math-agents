@@ -49,21 +49,8 @@ private theorem large_sum (n : ℕ) (hn : 512 ≤ n) :
     dsimp only [u,q]
     rw [mul_add,mul_one]
     omega
-  have hqp : 2*u+b ≤ q := by
-    have h1 : (2*u+b)*(a+1) ≤ (2*(3*a+1)+b)*(a+1) :=
-      Nat.mul_le_mul_right _ (by omega)
-    have h2 : 4*b ≤ b*b := Nat.mul_le_mul_right b hB
-    have h3 : (2*u+b)*(a+1) ≤ n+u := by
-      rw [hA] at h1 ⊢
-      nlinarith only [h1,h2,hnL,hB,Nat.zero_le u]
-    rw [hnu, mul_comm (a+1) q] at h3
-    exact Nat.le_of_mul_le_mul_right h3 (by omega)
-  have hqU : q < 66*b := by
-    have h : (a+1)*q < (a+1)*(66*b) := by
-      rw [← hnu,hA]
-      have hU : u ≤ 6*b+1 := by omega
-      nlinarith only [hnU,hU,hB,Nat.zero_le (b*b)]
-    exact Nat.lt_of_mul_lt_mul_left h
+  have hqp : 2*u+b ≤ q := by nlinarith
+  have hqU : q < 66*b := by nlinarith
   let v := q-2*u
   have hv : b ≤ v := by dsimp [v]; omega
   have hvU : v < 66*b := by dsimp [v]; omega
@@ -107,7 +94,7 @@ private theorem large_sum (n : ℕ) (hn : 512 ≤ n) :
     · exact hqc _ (by omega) (by omega)
     · have he := List.eq_of_mem_replicate hx
       rw [he]
-      exact hqc _ (by omega) (by omega)
+      grind
   · simp only [xs,List.sum_cons,List.sum_replicate,nsmul_eq_mul]
     have hu' : k+(u-k)=u := by omega
     have h : k*(2*a+1)+(u-k)*(2*a+1) = u*(2*a+1) := by rw [← add_mul,hu']
@@ -121,7 +108,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a233420.main := by
   intro n _
   by_cases h : 512 ≤ n
   · obtain ⟨xs, hs, he, hn⟩ := large_sum n h
-    exact ⟨xs, hs, fun x hx => Or.inr (he x hx), hn⟩
+    grind
   · refine ⟨List.replicate n 1, by simp; omega, ?_, by simp⟩
     intro x hx
-    exact Or.inl (List.eq_of_mem_replicate hx)
+    grind

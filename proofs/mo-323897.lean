@@ -7,12 +7,11 @@ open SimpleGraph
 lemma verts_univ {V : Type*} {G : SimpleGraph V} {M : G.Subgraph} (h : M.IsPerfectMatching) :
     M.verts = Set.univ := Set.eq_univ_of_forall h.2
 
-theorem inheritedEquiv (n k : ℕ) (G : SimpleGraph (Fin n)) (color : Fin n → Fin n → Fin k)
-      (wanted : Fin n → Fin k)
-      (hsym : ∀ u v, G.Adj u v → color u v = color v u) :
-      Nonempty
-        ({M : G.Subgraph // Realizes color wanted M} ≃
-          ((a : Fin k) → {M : (colorGraph G color wanted a).Subgraph // M.IsPerfectMatching})) := by
+end OMA.S_mo_323897
+
+open OMA.S_mo_323897 SimpleGraph in
+theorem OMA.solution : type_of% @OMA.S_mo_323897.main := by
+  intro n k G color wanted hsym
   -- key: matched pairs have equal wanted
   have key : ∀ M : G.Subgraph, Realizes color wanted M → ∀ u v, M.Adj u v → wanted v = wanted u :=
     fun M hM u v h => by
@@ -80,8 +79,3 @@ theorem inheritedEquiv (n k : ℕ) (G : SimpleGraph (Fin n)) (color : Fin n → 
         · intro h
           exact ⟨a, u.2, v.2, h⟩ }⟩
 
-end OMA.S_mo_323897
-
-theorem OMA.solution : type_of% @OMA.S_mo_323897.main := by
-  intro n k G color wanted hsym
-  exact OMA.S_mo_323897.inheritedEquiv n k G color wanted hsym

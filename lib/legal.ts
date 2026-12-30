@@ -13,4 +13,4 @@ export const LEGAL: {
   minAge: number | null;
   /** The law of the terms and its courts, one sentence. */
   law: string | null;
-} = { updated: "26 December 2026", email: null, operator: null, minAge: null, law: null };
+} = { updated: "30 December 2026", email: null, operator: null, minAge: null, law: null };

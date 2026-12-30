@@ -27,11 +27,8 @@ lemma card_cnt (N : ℕ) : ∀ (L : ℕ) (P : List ℕ → Bool),
   | 0, P => by
     rw [cnt]
     by_cases h : P [] = true
-    · rw [if_pos h]
-      rw [Finset.filter_true_of_mem (fun v _ => by simpa [List.ofFn_zero] using h)]
-      simp
-    · rw [if_neg h, Finset.card_eq_zero, Finset.filter_eq_empty_iff]
-      intro v _; simpa [List.ofFn_zero] using h
+    · simp_all
+    · simp_all
   | L + 1, P => by
     rw [cnt, Finset.card_filter]
     have e := Finset.filter_piFinset_eq_map_consEquiv
@@ -44,7 +41,7 @@ lemma card_cnt (N : ℕ) : ∀ (L : ℕ) (P : List ℕ → Bool),
     rw [← card_cnt N L (fun t => P (a :: t)), Finset.card_filter]
     apply Finset.sum_congr rfl
     intro t _
-    simp [List.ofFn_succ, Fin.consEquiv]
+    simp
 
 lemma good_indicator (a b c d : ℕ) :
     (if (repVals [a,b,c,d]).IsChain (· ≠ ·) then (1 : ℚ) else 0) =

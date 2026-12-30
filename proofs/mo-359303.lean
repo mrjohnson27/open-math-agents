@@ -21,18 +21,11 @@ noncomputable def D (x : ℝ) : ℝ := -(2 * x) / (1 + x ^ 2) ^ 2
 theorem hasDeriv_F (x : ℝ) : HasDerivAt F (D x) x := by
   have h : HasDerivAt (fun y : ℝ => 1 + y ^ 2) (2 * x) x := by
     simpa using ((hasDerivAt_id x).pow 2).const_add 1
-  have h2 := h.inv (by positivity)
-  unfold D
-  exact h2
+  exact h.inv (by positivity)
 
-theorem cont_F : Continuous F := by
-  unfold F
-  exact (by fun_prop : Continuous fun x : ℝ => 1 + x ^ 2).inv₀ (fun x => by positivity)
+theorem cont_F : Continuous F := continuous_iff_continuousAt.mpr fun x => (hasDeriv_F x).continuousAt
 
-theorem cont_D : Continuous D := by
-  unfold D
-  exact (by fun_prop : Continuous fun x : ℝ => -(2 * x)).div
-    (by fun_prop : Continuous fun x : ℝ => (1 + x ^ 2) ^ 2) (fun x => by positivity)
+theorem cont_D : Continuous D := by unfold D; fun_prop (disch := intro x; positivity)
 
 theorem F_pos (x : ℝ) : 0 < F x := by unfold F; positivity
 
@@ -49,30 +42,13 @@ theorem int_F2 : Integrable (fun x => F x ^ 2) := by
   show F x ^ 2 ≤ F x
   nlinarith
 
-theorem D_sq_le (x : ℝ) : D x ^ 2 ≤ 4 * (1 + x ^ 2)⁻¹ := by
-  have h0 := F_pos x
-  have h1 := F_le_one x
-  have hs : (1 + x ^ 2) * F x = 1 := by
-    unfold F
-    exact mul_inv_cancel₀ (by positivity)
-  have hD : D x = -(2 * x) * F x ^ 2 := by
-    unfold D F
-    rw [div_eq_mul_inv, inv_pow]
-  have hx : x ^ 2 * F x = 1 - F x := by linarith
-  have e : D x ^ 2 = 4 * (x ^ 2 * F x) * F x ^ 3 := by rw [hD]; ring
-  rw [e, hx]
-  show 4 * (1 - F x) * F x ^ 3 ≤ 4 * F x
-  have h3 : F x ^ 3 ≤ F x := by
-    have : F x ^ 2 ≤ 1 := by nlinarith
-    nlinarith
-  have h4 : 0 ≤ F x ^ 3 := by positivity
-  nlinarith
-
 theorem int_D2 : Integrable (fun x => D x ^ 2) := by
   refine (integrable_inv_one_add_sq.const_mul 4).mono' (cont_D.pow 2).aestronglyMeasurable
     (Filter.Eventually.of_forall fun x => ?_)
   rw [Real.norm_eq_abs, abs_of_nonneg (by positivity)]
-  exact D_sq_le x
+  unfold D
+  field_simp
+  nlinarith [sq_nonneg x,sq_nonneg (x^2),pow_nonneg (sq_nonneg x) 3]
 
 theorem mem_F : MemLp F 2 volume :=
   (memLp_two_iff_integrable_sq cont_F.aestronglyMeasurable).2 int_F2
@@ -112,10 +88,7 @@ theorem hasDeriv_V (x : ℝ) : HasDerivAt V (V' x) x := by
   have h1 : HasDerivAt (fun y : ℝ => F (y / 9)) (D (x / 9) * (1 / 9)) x := by
     have := (hasDeriv_F (x / 9)).comp x ((hasDerivAt_id x).div_const 9)
     simpa [Function.comp_def] using this
-  have h2 := ((hasDeriv_F x).const_mul 3).sub (h1.const_mul 3)
-  have e : V' x = 3 * D x - 3 * (D (x / 9) * (1 / 9)) := by unfold V'; ring
-  rw [e]
-  exact h2
+  exact HasDerivAt.congr_deriv (((hasDeriv_F x).const_mul 3).sub (h1.const_mul 3)) (by unfold V'; ring)
 
 theorem mem_V : MemLp V 2 volume := (mem_F.const_mul 3).sub (mem_Fs.const_mul 3)
 
@@ -150,70 +123,48 @@ theorem phi_zero : phi ∘ (fun _ : ℝ => (0 : ℝ)) = fun _ => 0 := by
   funext x
   simp [phi]
 
-theorem I_pos : 0 < ∫ x, D x ^ 2 := by
-  rw [integral_pos_iff_support_of_nonneg (fun x => sq_nonneg (D x)) int_D2]
-  have hsub : Set.Ioo (0 : ℝ) 1 ⊆ Function.support (fun x => D x ^ 2) := by
-    intro x hx
-    have hx0 : x ≠ 0 := ne_of_gt hx.1
-    simp only [Function.mem_support]
-    unfold D
-    have h1 : (1 + x ^ 2) ^ 2 ≠ 0 := by positivity
-    have h2 : -(2 * x) ≠ 0 := by simpa using hx0
-    exact pow_ne_zero 2 (div_ne_zero h2 h1)
-  refine lt_of_lt_of_le ?_ (measure_mono hsub)
-  simp
-
-theorem int_Ds2 : ∫ x, D (x / 9) ^ 2 = 9 * ∫ x, D x ^ 2 := by
-  have := Measure.integral_comp_div (fun y => D y ^ 2) (9 : ℝ)
-  simpa using this
+theorem I_pos : 0 < ∫ x, D x ^ 2 :=
+  integral_pos_of_integrable_nonneg_nonzero (x := 1) (cont_D.pow 2) int_D2
+    (fun x => sq_nonneg _) (by norm_num [D])
 
 theorem pairing_first : pairing D (fun _ => 0) D (fun _ => 0) < 0 := by
-  unfold pairing
-  have : (fun x => (D x - 0) * (D x - 0)) = fun x => D x ^ 2 := by
-    funext x; ring
-  rw [this]
-  linarith [I_pos]
+  simpa [pairing,sq] using I_pos
 
 theorem pairing_second : 0 < pairing D (fun _ => 0) D V' := by
-  unfold pairing
-  have hG : Integrable (fun x => (D x - 0) * (D x - V' x)) := by
-    have h := MemLp.integrable_mul mem_D (mem_D.sub mem_V')
-    refine h.congr (Filter.Eventually.of_forall fun x => ?_)
-    simp
-  have hH : Integrable (fun x => -(3 / 2) * D x ^ 2 + 1 / 18 * D (x / 9) ^ 2) :=
-    (int_D2.const_mul _).add
-      ((int_D2.comp_div (by norm_num : (9 : ℝ) ≠ 0)).const_mul _)
-  have hle : ∫ x, (D x - 0) * (D x - V' x)
-      ≤ ∫ x, (-(3 / 2) * D x ^ 2 + 1 / 18 * D (x / 9) ^ 2) := by
-    refine integral_mono hG hH fun x => ?_
-    show (D x - 0) * (D x - V' x) ≤ -(3 / 2) * D x ^ 2 + 1 / 18 * D (x / 9) ^ 2
+  have g := MemLp.integrable_mul mem_D (mem_D.sub mem_V')
+  have a := int_D2.const_mul (-(3/2))
+  have b := (int_D2.comp_div (by norm_num : (9:ℝ) ≠ 0)).const_mul (1/18)
+  have h := integral_mono g (a.add b) (by
+    intro x
+    change D x * (D x - V' x) ≤ -(3/2)*D x^2 + 1/18*D (x/9)^2
     unfold V'
-    nlinarith [sq_nonneg (D x - D (x / 9) / 3)]
-  have hval : ∫ x, (-(3 / 2) * D x ^ 2 + 1 / 18 * D (x / 9) ^ 2) = -∫ x, D x ^ 2 := by
-    rw [integral_add (int_D2.const_mul _)
-      ((int_D2.comp_div (by norm_num : (9 : ℝ) ≠ 0)).const_mul _),
-      integral_const_mul, integral_const_mul, int_Ds2]
-    ring
+    nlinarith [sq_nonneg (D x - D (x/9)/3)])
+  simp only [Pi.mul_apply,Pi.sub_apply,Pi.add_apply] at h
+  rw [integral_add a b,integral_const_mul,integral_const_mul,
+    Measure.integral_comp_div (fun x => D x^2) (9:ℝ)] at h
+  simp [pairing]
+  norm_num at h
   linarith [I_pos]
 
 end OMA.P359303
 
+open OMA.P359303 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_359303.main) := by
   intro h
-  have hphi : Monotone OMA.P359303.phi := fun a b hab => max_le_max hab le_rfl
-  have hlip : ∃ K, LipschitzWith K OMA.P359303.phi :=
+  have hphi : Monotone phi := fun a b hab => max_le_max hab le_rfl
+  have hlip : ∃ K, LipschitzWith K phi :=
     ⟨1, LipschitzWith.of_dist_le_mul fun a b => by
-      simp only [OMA.P359303.phi, NNReal.coe_one, one_mul, Real.dist_eq]
+      simp only [phi, NNReal.coe_one, one_mul, Real.dist_eq]
       exact abs_max_sub_max_le_abs a b 0⟩
-  have h0 : OMA.P359303.phi 0 = 0 := by simp [OMA.P359303.phi]
-  rcases h OMA.P359303.phi hphi hlip h0 with h1 | h2
-  · have := h1 OMA.P359303.F OMA.P359303.D (fun _ => 0) (fun _ => 0) OMA.P359303.D (fun _ => 0)
-      OMA.P359303.inH1_F OMA.P359303.inH1_zero
-      (by rw [OMA.P359303.phi_F]; exact OMA.P359303.inH1_F)
-      (by rw [OMA.P359303.phi_zero]; exact OMA.P359303.inH1_zero)
-    linarith [OMA.P359303.pairing_first]
-  · have := h2 OMA.P359303.F OMA.P359303.D OMA.P359303.V OMA.P359303.V' OMA.P359303.D
-      (fun _ => 0) OMA.P359303.inH1_F OMA.P359303.inH1_V
-      (by rw [OMA.P359303.phi_F]; exact OMA.P359303.inH1_F)
-      (by rw [OMA.P359303.phi_V]; exact OMA.P359303.inH1_zero)
-    linarith [OMA.P359303.pairing_second]
+  have h0 : phi 0 = 0 := by simp [phi]
+  rcases h phi hphi hlip h0 with h1 | h2
+  · have := h1 F D (fun _ => 0) (fun _ => 0) D (fun _ => 0)
+      inH1_F inH1_zero
+      (by rw [phi_F]; exact inH1_F)
+      (by rw [phi_zero]; exact inH1_zero)
+    linarith [pairing_first]
+  · have := h2 F D V V' D
+      (fun _ => 0) inH1_F inH1_V
+      (by rw [phi_F]; exact inH1_F)
+      (by rw [phi_V]; exact inH1_zero)
+    linarith [pairing_second]

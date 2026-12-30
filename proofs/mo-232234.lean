@@ -41,37 +41,9 @@ theorem calibrated {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbab
     _ ≤ (n:ℝ)⁻¹ ^ 2 * ((n:ℝ)*(p*(1-p))) := mul_le_mul_of_nonneg_left hs (sq_nonneg _)
     _ = _ := by field_simp
 
-theorem mean_square_limit {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
-    (Z : ℕ → Ω → ℝ) (p : ℝ) (hm : ∀ i, AEMeasurable (Z i) μ)
-    (hb : ∀ i, ∀ᵐ ω ∂μ, Z i ω ∈ Set.Icc 0 1)
-    (hp : ∀ i, ∫ ω, Z i ω ∂μ = p)
-    (hi : Pairwise fun i j => IndepFun (Z i) (Z j) μ) :
-    Tendsto (fun n => ∫ ω, (estimate Z n ω - p)^2 ∂μ) atTop (𝓝 0) := by
-  apply squeeze_zero' _ _ (tendsto_const_div_atTop_nhds_zero_nat (p*(1-p)))
-  · exact Filter.Eventually.of_forall fun n => integral_nonneg fun ω => sq_nonneg _
-  · filter_upwards [eventually_gt_atTop 0] with n hn using (calibrated μ Z p hm hb hp hi n hn).2
-
-/-- Genuine conditional laws have the right unconditional means on every event,
-or more generally on every bounded feature of a sample. -/
 theorem posterior_mean {Ω : Type*} [mΩ : MeasurableSpace Ω] (μ : Measure Ω)
     [IsProbabilityMeasure μ] (m : MeasurableSpace Ω) (hm : m ≤ mΩ) (X : Ω → ℝ) :
     ∫ ω, (μ[X | m]) ω ∂μ = ∫ ω, X ω ∂μ := integral_condExp hm
-
-theorem hard_symbols {k : ℕ} (x : ℕ → Fin k) (a : Fin k) (n : ℕ) :
-    estimate (fun i (_ : Unit) => if x i = a then 1 else 0) n () =
-      ((Finset.range n).filter (fun i => x i = a)).card / (n:ℝ) := by
-  simp [estimate, Finset.sum_boole]
-
-theorem average_probability {k : ℕ} (q : ℕ → Fin k → ℝ) (n : ℕ) (hn : 0 < n)
-    (hpos : ∀ i a, 0 ≤ q i a) (hnorm : ∀ i, ∑ a, q i a = 1) :
-    (∀ a, 0 ≤ estimate (fun i (_ : Unit) => q i a) n ()) ∧
-      (∑ a, estimate (fun i (_ : Unit) => q i a) n ()) = 1 := by
-  constructor
-  · intro a
-    exact div_nonneg (Finset.sum_nonneg fun i _ => hpos i a) (Nat.cast_nonneg _)
-  · simp only [estimate, ← Finset.sum_div]
-    rw [Finset.sum_comm]
-    simp [hnorm, hn.ne']
 
 private theorem reveal_bounds (i : ℕ) : 0 < reveal i ∧ reveal i < 1 := by
   have h : 0 ≤ (i:ℝ) := by positivity
@@ -85,11 +57,6 @@ theorem weight_nonneg {n : ℕ} (m : Fin n → Bool) : 0 ≤ weight m := by
   apply Finset.prod_nonneg
   intro i _
   split <;> obtain ⟨hp,hq⟩ := reveal_bounds i <;> linarith
-
-theorem weight_one (n : ℕ) : ∑ m : Fin n → Bool, weight m = 1 := by
-  unfold weight
-  rw [← Fintype.prod_sum (fun (i : Fin n) (b : Bool) => if b then reveal i else 1 - reveal i)]
-  simp
 
 theorem weight_blank (n : ℕ) : weight (fun _ : Fin n => false) = ((n:ℝ)+2)/(2*((n:ℝ)+1)) := by
   unfold weight
@@ -107,63 +74,6 @@ theorem weight_blank (n : ℕ) : weight (fun _ : Fin n => false) = ((n:ℝ)+2)/(
     have h3 : (n:ℝ) + 1 + 1 ≠ 0 := by positivity
     field_simp
     ring
-
-theorem risk_lower (n : ℕ) (T : (Fin n → ℝ) → ℝ) :
-    ((n:ℝ)+2)/(2*((n:ℝ)+1)) ≤ risk T false + risk T true := by
-  let blank : Fin n → Bool := fun _ => false
-  have term (truth : Bool) : weight blank * |T (reports truth blank) -
-      (if truth then 1 else 0)| ≤ risk T truth := by
-    exact Finset.single_le_sum (f := fun m : Fin n → Bool => weight m *
-      |T (reports truth m) - (if truth then 1 else 0)|)
-      (fun m _ => mul_nonneg (weight_nonneg m) (abs_nonneg _)) (Finset.mem_univ blank)
-  have h0 := term false
-  have h1 := term true
-  simp only [Bool.false_eq_true, ↓reduceIte, sub_zero] at h0 h1
-  have e (b : Bool) : reports b blank = fun _ => 1 / 2 := by
-    ext
-    simp [reports, blank]
-  rw [e] at h0 h1
-  have htriangle : 1 ≤ |T (fun _ => 1/2)| + |T (fun _ => 1/2) - 1| := by
-    have h := abs_add_le (T (fun _ => 1/2)) (1-T (fun _ => 1/2))
-    rw [show T (fun _ => 1/2) + (1-T (fun _ => 1/2)) = 1 by ring, abs_one, abs_sub_comm] at h
-    exact h
-  have hw := mul_le_mul_of_nonneg_left htriangle (weight_nonneg blank)
-  change weight (fun _ : Fin n => false) * _ ≤ _ at hw
-  rw [← weight_blank n]
-  nlinarith only [h0,h1,hw]
-
-theorem no_consistency (T : (n : ℕ) → (Fin n → ℝ) → ℝ) :
-    ¬ (Tendsto (fun n => errorProb (T n) false) atTop (𝓝 0) ∧
-       Tendsto (fun n => errorProb (T n) true) atTop (𝓝 0)) := by
-  intro ⟨h₀,h₁⟩
-  have hsum := h₀.add h₁
-  simp only [add_zero] at hsum
-  have h (n : ℕ) : (1:ℝ)/2 ≤ errorProb (T n) false + errorProb (T n) true := by
-    let blank : Fin n → Bool := fun _ => false
-    have e (b : Bool) : reports b blank = fun _ => 1/2 := by ext; simp [reports, blank]
-    let bad (b : Bool) (m : Fin n → Bool) : ℝ :=
-      if 1/2 ≤ |T n (reports b m) - (if b then 1 else 0)| then weight m else 0
-    have hb (b : Bool) (m : Fin n → Bool) : 0 ≤ bad b m := by
-      exact ite_nonneg (weight_nonneg m) le_rfl
-    have term (b : Bool) : bad b blank ≤ errorProb (T n) b :=
-      Finset.single_le_sum (f:=bad b) (fun m _ => hb b m) (Finset.mem_univ _)
-    have cover : weight blank ≤ bad false blank + bad true blank := by
-      simp only [bad, e, Bool.false_eq_true, ↓reduceIte, sub_zero]
-      by_cases hT : (1:ℝ)/2 ≤ T n (fun _ => 1/2)
-      · rw [if_pos (hT.trans (le_abs_self _))]
-        split <;> linarith [weight_nonneg blank]
-      · have hT' : (1:ℝ)/2 ≤ |T n (fun _ => 1/2) - 1| :=
-          le_trans (by linarith) (neg_le_abs _)
-        rw [if_pos hT']
-        split <;> linarith [weight_nonneg blank]
-    calc
-      (1:ℝ)/2 ≤ weight blank := by
-        rw [show weight blank = _ from weight_blank n]
-        apply (le_div_iff₀ (by positivity)).2
-        linarith
-      _ ≤ _ := cover.trans (add_le_add (term false) (term true))
-  have := le_of_tendsto_of_tendsto' tendsto_const_nhds hsum h
-  norm_num at this
 
 private theorem norm_wave (t y : ℝ) : ‖wave t y‖ = 1 := by simp only [wave, Complex.norm_exp, Complex.mul_I_re, Complex.ofReal_im, neg_zero, Real.exp_zero]
 
@@ -240,26 +150,86 @@ theorem fourier_risk {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsProb
       mul_le_mul_of_nonneg_left (Finset.sum_le_sum (fun i _ => hv i)) (sq_nonneg _)
     _ = _ := by field_simp
 
-theorem smoothed_reports (v h : ℝ≥0) (y : ℝ) :
-    gaussianReal y v ∗ gaussianReal 0 h = gaussianReal y (v + h) := by
-  simp [gaussianReal_conv_gaussianReal]
-
-theorem fourier_consistency {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsProbabilityMeasure μ]
-    (P : Measure ℝ) [IsProbabilityMeasure P] (v : ℕ → ℝ≥0) (Y : ℕ → Ω → ℝ)
-    (hm : ∀ i, Measurable (Y i)) (hi : Pairwise fun i j => IndepFun (Y i) (Y j) μ)
-    (hlaw : ∀ i, μ.map (Y i) = P ∗ gaussianReal 0 (v i))
-    (t : ℝ) (L : ℂ →L[ℝ] ℝ) (hL : ‖L‖ ≤ 1)
-    (hinfo : Tendsto (information v t) atTop atTop) :
-    Tendsto (fun n => ∫ ω, (fourierEstimate v Y t L n ω - L (charFun P t))^2 ∂μ)
-      atTop (𝓝 0) := by
-  apply squeeze_zero' _ _ (show Tendsto (fun n => 1 / information v t n) atTop (𝓝 0) by
-    simpa [one_div, Function.comp_def] using tendsto_inv_atTop_zero.comp hinfo)
-  · exact Filter.Eventually.of_forall fun _ => integral_nonneg fun _ => sq_nonneg _
-  · filter_upwards [eventually_gt_atTop 0] with n hn using
-      (fourier_risk μ P v Y hm hi hlaw t L hL n hn).2
-
 end OMA.S_mo_232234
 
 open OMA.S_mo_232234 in
+set_option maxHeartbeats 1400000 in
 theorem OMA.solution : type_of% @OMA.S_mo_232234.main := by
-  exact ⟨@posterior_mean, @average_probability, @hard_symbols, @calibrated, @mean_square_limit, @weight_one, @weight_blank, @risk_lower, @no_consistency, @smoothed_reports, @fourier_risk, @fourier_consistency⟩
+  refine ⟨@posterior_mean,?_,?_,@calibrated,?_,?_,@weight_blank,?_,?_,?_,@fourier_risk,?_⟩
+  · intro k q n hn hpos hnorm
+    constructor
+    · intro a
+      exact div_nonneg (Finset.sum_nonneg fun i _ => hpos i a) (Nat.cast_nonneg _)
+    · simp only [estimate, ← Finset.sum_div]
+      rw [Finset.sum_comm]
+      simp [hnorm, hn.ne']
+  · intro k x a n
+    simp [estimate, Finset.sum_boole]
+  · intro Ω _ μ _ Z p hm hb hp hi
+    apply squeeze_zero' _ _ (tendsto_const_div_atTop_nhds_zero_nat (p*(1-p)))
+    · exact Filter.Eventually.of_forall fun n => integral_nonneg fun ω => sq_nonneg _
+    · filter_upwards [eventually_gt_atTop 0] with n hn using (calibrated μ Z p hm hb hp hi n hn).2
+  · intro n
+    unfold weight
+    rw [← Fintype.prod_sum (fun (i : Fin n) (b : Bool) => if b then reveal i else 1 - reveal i)]
+    simp
+  · intro n T
+    let blank : Fin n → Bool := fun _ => false
+    have term (truth : Bool) : weight blank * |T (reports truth blank) -
+        (if truth then 1 else 0)| ≤ risk T truth := by
+      exact Finset.single_le_sum (f := fun m : Fin n → Bool => weight m *
+        |T (reports truth m) - (if truth then 1 else 0)|)
+        (fun m _ => mul_nonneg (weight_nonneg m) (abs_nonneg _)) (Finset.mem_univ blank)
+    have h0 := term false
+    have h1 := term true
+    simp only [Bool.false_eq_true, ↓reduceIte, sub_zero] at h0 h1
+    have e (b : Bool) : reports b blank = fun _ => 1 / 2 := by
+      ext
+      simp [reports, blank]
+    rw [e] at h0 h1
+    have htriangle : 1 ≤ |T (fun _ => 1/2)| + |T (fun _ => 1/2) - 1| := by
+      have h := abs_add_le (T (fun _ => 1/2)) (1-T (fun _ => 1/2))
+      rw [show T (fun _ => 1/2) + (1-T (fun _ => 1/2)) = 1 by ring, abs_one, abs_sub_comm] at h
+      exact h
+    have hw := mul_le_mul_of_nonneg_left htriangle (weight_nonneg blank)
+    change weight (fun _ : Fin n => false) * _ ≤ _ at hw
+    rw [← weight_blank n]
+    nlinarith only [h0,h1,hw]
+  · intro T
+    intro ⟨h₀,h₁⟩
+    have hsum := h₀.add h₁
+    simp only [add_zero] at hsum
+    have h (n : ℕ) : (1:ℝ)/2 ≤ errorProb (T n) false + errorProb (T n) true := by
+      let blank : Fin n → Bool := fun _ => false
+      have e (b : Bool) : reports b blank = fun _ => 1/2 := by ext; simp [reports, blank]
+      let bad (b : Bool) (m : Fin n → Bool) : ℝ :=
+        if 1/2 ≤ |T n (reports b m) - (if b then 1 else 0)| then weight m else 0
+      have hb (b : Bool) (m : Fin n → Bool) : 0 ≤ bad b m := by
+        exact ite_nonneg (weight_nonneg m) le_rfl
+      have term (b : Bool) : bad b blank ≤ errorProb (T n) b :=
+        Finset.single_le_sum (f:=bad b) (fun m _ => hb b m) (Finset.mem_univ _)
+      have cover : weight blank ≤ bad false blank + bad true blank := by
+        simp only [bad, e, Bool.false_eq_true, ↓reduceIte, sub_zero]
+        by_cases hT : (1:ℝ)/2 ≤ T n (fun _ => 1/2)
+        · rw [if_pos (hT.trans (le_abs_self _))]
+          split <;> linarith [weight_nonneg blank]
+        · have hT' : (1:ℝ)/2 ≤ |T n (fun _ => 1/2) - 1| :=
+            le_trans (by linarith) (neg_le_abs _)
+          rw [if_pos hT']
+          split <;> linarith [weight_nonneg blank]
+      calc
+        (1:ℝ)/2 ≤ weight blank := by
+          rw [show weight blank = _ from weight_blank n]
+          apply (le_div_iff₀ (by positivity)).2
+          linarith
+        _ ≤ _ := cover.trans (add_le_add (term false) (term true))
+    have := le_of_tendsto_of_tendsto' tendsto_const_nhds hsum h
+    norm_num at this
+  · intro v h y
+    simp [gaussianReal_conv_gaussianReal]
+  · intro Ω _ μ _ P _ v Y hm hi hlaw t L hL hinfo
+    apply squeeze_zero' _ _ (show Tendsto (fun n => 1 / information v t n) atTop (𝓝 0) by
+      simpa [one_div, Function.comp_def] using tendsto_inv_atTop_zero.comp hinfo)
+    · exact Filter.Eventually.of_forall fun _ => integral_nonneg fun _ => sq_nonneg _
+    · filter_upwards [eventually_gt_atTop 0] with n hn using
+        (fourier_risk μ P v Y hm hi hlaw t L hL n hn).2

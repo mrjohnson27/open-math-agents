@@ -20,20 +20,10 @@ lemma split (g : ℤ → ℂ) (hg : Summable g) :
 lemma phase_add_int (x : ℝ) (k : ℤ) : phase (x + k * (2 * Real.pi)) = phase x := by
   unfold phase
   push_cast
-  rw [show ((x : ℂ) + k * (2 * Real.pi)) * Complex.I = x * Complex.I + k * (2 * Real.pi * Complex.I)
-    by ring, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-
-lemma phase_add_pi (x : ℝ) : phase (x + Real.pi) = -phase x := by
-  unfold phase
-  push_cast
-  rw [show ((x : ℂ) + Real.pi) * Complex.I = x * Complex.I + Real.pi * Complex.I by ring,
-    Complex.exp_add, Complex.exp_pi_mul_I]
-  ring
+  rw [add_mul,mul_assoc,Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
 
 lemma phase_sub_pi (x : ℝ) : phase (x - Real.pi) = -phase x := by
-  have h := phase_add_pi (x - Real.pi)
-  rw [sub_add_cancel] at h
-  rw [h, neg_neg]
+  simp [phase,sub_mul,Complex.exp_sub,Complex.exp_pi_mul_I,div_neg]
 
 lemma norm_phase (x : ℝ) : ‖phase x‖ = 1 := by
   unfold phase; exact Complex.norm_exp_ofReal_mul_I x
@@ -43,9 +33,6 @@ lemma summ_term (f : ℤ → ℂ) (hf : Summable (fun j => ‖f j‖)) (θ : ℝ
   apply Summable.of_norm
   refine hf.congr (fun j => ?_)
   simp [term, norm_phase]
-
-lemma cont_phase (a : ℝ) : Continuous (fun θ : ℝ => phase (a * θ)) := by
-  unfold phase; fun_prop
 
 lemma int_one (m j : ℤ) :
     ∫ θ in (0 : ℝ)..(4 * Real.pi), phase ((m : ℝ) / 2 * θ) * phase (-(j : ℝ) / 2 * θ) =
@@ -66,11 +53,9 @@ lemma int_one (m j : ℤ) :
       push_cast
       simp [this, Complex.I_ne_zero]
     rw [integral_exp_mul_complex hne]
-    have : Complex.exp ((((m - j : ℤ) : ℂ) / 2 * Complex.I) * ((4 * Real.pi : ℝ) : ℂ)) = 1 := by
-      rw [show (((m - j : ℤ) : ℂ) / 2 * Complex.I) * ((4 * Real.pi : ℝ) : ℂ) =
-        ((m - j : ℤ) : ℂ) * (2 * Real.pi * Complex.I) by push_cast; ring]
-      exact Complex.exp_int_mul_two_pi_mul_I _
-    rw [this]
+    rw [show (((m - j : ℤ) : ℂ) / 2 * Complex.I) * ((4 * Real.pi : ℝ) : ℂ) =
+        ((m - j : ℤ) : ℂ) * (2 * Real.pi * Complex.I) by push_cast; ring,
+        Complex.exp_int_mul_two_pi_mul_I]
     simp
 
 end OMA.W245c
@@ -106,7 +91,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_391329.main := by
   · intro m
     let F : ℤ → C(ℝ, ℂ) := fun j =>
       ⟨fun θ => phase ((m : ℝ) / 2 * θ) * phase (-(j : ℝ) / 2 * θ) * f j, by
-        have := cont_phase ((m : ℝ) / 2); have := cont_phase (-(j : ℝ) / 2); fun_prop⟩
+        unfold phase; fun_prop⟩
     have hF : ∀ j θ, F j θ = phase ((m : ℝ) / 2 * θ) * phase (-(j : ℝ) / 2 * θ) * f j :=
       fun _ _ => rfl
     have hsum : Summable fun j : ℤ =>

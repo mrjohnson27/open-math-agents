@@ -4,23 +4,11 @@ open OMA.S_arxiv_2611_23687
 
 namespace OMA.S_arxiv_2611_23687
 
--- adapted from `ReciprocityWork.invertX_poly` in OeisA190969.conjecture_1.lean
-private theorem shiftCoeff_polynomial (r : CentralField) (p : Polynomial CentralField) :
-    shiftCoeff r (algebraMap (Polynomial CentralField) Coeff p) =
-      algebraMap (Polynomial CentralField) Coeff (Polynomial.taylor r p) := by
-  have h := RatFunc.liftAlgHom_apply_div
-    ((IsScalarTower.toAlgHom CentralField (Polynomial CentralField) Coeff).comp
-      (Polynomial.taylorAlgHom r))
-    (nonZeroDivisors_le_comap_nonZeroDivisors_of_injective _
-      ((RatFunc.algebraMap_injective CentralField).comp (Polynomial.taylor_injective r)))
-    p 1
-  simp only [map_one, div_one] at h
-  exact h
-
 private theorem shiftCoeff_X (r : CentralField) :
     shiftCoeff r RatFunc.X = RatFunc.X + algebraMap CentralField Coeff r := by
-  rw [← RatFunc.algebraMap_X, shiftCoeff_polynomial, Polynomial.taylor_X, map_add,
-    RatFunc.algebraMap_X, RatFunc.algebraMap_C]
+  rw [shiftCoeff, RatFunc.liftAlgHom_apply, RatFunc.num_X, RatFunc.denom_X, map_one, div_one]
+  change algebraMap (Polynomial CentralField) Coeff (Polynomial.taylor r Polynomial.X) = _
+  rw [Polynomial.taylor_X, map_add,RatFunc.algebraMap_X, RatFunc.algebraMap_C]
   rfl
 
 private theorem modes_semiconj_X {A : Type*} [Ring A] [Algebra CentralField A]
@@ -64,10 +52,8 @@ private theorem semiconj_rational {A : Type*} [Ring A] [Algebra CentralField A]
   let u : Coeffˣ := Units.mk0 _ (RatFunc.algebraMap_ne_zero hq)
   have hu : SemiconjBy a (↑(Units.map left.toMonoidHom' u) : A)
       (↑(Units.map right.toMonoidHom' u) : A) := hpoly q
-  have hinv : SemiconjBy a (left (algebraMap (Polynomial CentralField) Coeff q)⁻¹)
-      (right (algebraMap (Polynomial CentralField) Coeff q)⁻¹) := hu.units_inv_right
   simp only [div_eq_mul_inv, map_mul]
-  exact (hpoly p).mul_right hinv
+  exact (hpoly p).mul_right hu.units_inv_right
 
 end OMA.S_arxiv_2611_23687
 

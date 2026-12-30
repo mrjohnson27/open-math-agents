@@ -5,71 +5,6 @@ open scoped BigOperators
 
 namespace ConsensusApproximation
 
-private theorem union_identity {ρ X L : Type*} [Fintype ρ] [Fintype X] [Fintype L] [DecidableEq L]
-    (P : Partitions ρ X L) (σ : Alignment ρ L) :
-    unionCost P σ = ∑ a, (group P σ a).card := by
-  have h (x : X) : (labels (aligned P σ x)).card =
-      ∑ a : L, if a ∈ labels (aligned P σ x) then (1 : ℕ) else 0 := by
-    simp
-  simp only [unionCost, h]
-  rw [sum_comm]
-  apply sum_congr rfl
-  intro a _
-  exact sum_boole _ _
-
-private theorem normalize_anchor {ρ X L : Type*} [Fintype ρ] [Fintype X] [DecidableEq L]
-    (P : Partitions ρ X L) (σ : Alignment ρ L) (r : ρ) :
-    ∃ τ : Alignment ρ L, τ r = Equiv.refl L ∧ unionCost P τ = unionCost P σ := by
-  let τ (j : ρ) := (σ j).trans (σ r).symm
-  refine ⟨τ, ?_, ?_⟩
-  · ext a
-    exact (σ r).symm_apply_apply a
-  · apply sum_congr rfl
-    intro x _
-    have h : labels (aligned P τ x) = (labels (aligned P σ x)).image (σ r).symm := by
-      simp only [labels, image_image]
-      rfl
-    rw [h, card_image_of_injective _ (σ r).symm.injective]
-
-private theorem pair_identity {ρ X L : Type*} [Fintype X] [Fintype L] [DecidableEq L]
-    (P : Partitions ρ X L) (r j : ρ) (σ : Equiv.Perm L) :
-    pairCost P r j σ + (∑ b : L, overlap P r j (σ b) b) = Fintype.card X := by
-  have ho (b : L) : overlap P r j (σ b) b =
-      ∑ x : X, if P r x = σ b ∧ P j x = b then (1 : ℕ) else 0 :=
-    (sum_boole _ _).symm
-  have hpoint (x : X) : (∑ b : L, if P r x = σ b ∧ P j x = b then (1 : ℕ) else 0) =
-      (if P r x = σ (P j x) then 1 else 0) := by
-    rw [sum_eq_single (P j x)]
-    · simp
-    · intro b _ hb
-      simp [Ne.symm hb]
-    · simp
-  simp only [ho]
-  rw [sum_comm]
-  simp only [pairCost, hpoint, ← sum_add_distrib]
-  calc
-    _ = ∑ _ : X, (1 : ℕ) := by
-      apply sum_congr rfl
-      intro x _
-      by_cases h : P r x = σ (P j x) <;> simp [disagreement, h]
-    _ = _ := by simp
-
-private theorem optimal_anchor_exists {ρ X L : Type*} [Fintype X] [Fintype L] [DecidableEq L]
-    (P : Partitions ρ X L) (r : ρ) : ∃ σ : Alignment ρ L, AnchorOptimal P r σ := by
-  classical
-  have opt (j : ρ) : ∃ σ : Equiv.Perm L, ∀ π, pairCost P r j σ ≤ pairCost P r j π := by
-    obtain ⟨σ, _, hσ⟩ := exists_min_image univ (pairCost P r j)
-      (show (univ : Finset (Equiv.Perm L)).Nonempty from ⟨Equiv.refl _, mem_univ _⟩)
-    exact ⟨σ, fun π => hσ π (mem_univ _)⟩
-  choose a ha using opt
-  let σ (j : ρ) := if j = r then Equiv.refl L else a j
-  refine ⟨σ, by simp [σ], ?_⟩
-  intro j π
-  by_cases hj : j = r
-  · subst j
-    simp [σ, pairCost, disagreement]
-  · simpa only [σ, if_neg hj] using ha j π
-
 private def starAt {ρ L : Type*} [Fintype ρ] [DecidableEq L]
     (u : ρ → L) (r : ρ) : ℕ :=
   ∑ j, disagreement (u r) (u j)
@@ -265,38 +200,87 @@ private theorem three {X L : Type*} [Fintype X] [DecidableEq L]
     ∃ r, 6 * unionCost P (chosen r) ≤ 7 * unionCost P ref :=
   aggregate_bound P chosen ref hσ ⟨0, mem_univ _⟩ 6 7 local_three
 
-private theorem copy_equivalence {X L τ : Type*} [Fintype X] [Fintype τ] [DecidableEq L]
-    (P : Partitions (Fin 3) X L) (r : Fin 3) (budget : ℕ) :
-    (∃ σ : Alignment (Fin 3) L, unionCost P σ ≤ budget) ↔
-      (∃ σ : Alignment (Fin 3 ⊕ τ) L, unionCost (withCopies P r) σ ≤ budget) := by
-  constructor
-  · rintro ⟨σ, hσ⟩
-    let extσ : Alignment (Fin 3 ⊕ τ) L := Sum.elim σ (fun _ => σ r)
-    have h (x : X) : labels (aligned (withCopies P r) extσ x) = labels (aligned P σ x) := by
-      ext a
-      simp only [labels, mem_image, mem_univ, true_and]
-      constructor
-      · rintro ⟨i, hi⟩
-        cases i with
-        | inl i => exact ⟨i, hi⟩
-        | inr i => exact ⟨r, hi⟩
-      · rintro ⟨i, hi⟩
-        exact ⟨Sum.inl i, hi⟩
-    exact ⟨extσ, by simpa only [unionCost, h] using hσ⟩
-  · rintro ⟨σ, hσ⟩
-    let restrσ : Alignment (Fin 3) L := fun i => σ (Sum.inl i)
-    refine ⟨restrσ, le_trans ?_ hσ⟩
-    apply sum_le_sum
-    intro x _
-    apply card_le_card
-    intro a ha
-    obtain ⟨i, -, hi⟩ := mem_image.mp ha
-    exact mem_image.mpr ⟨Sum.inl i, mem_univ _, hi⟩
-
 end ConsensusApproximation
 
-theorem OMA.solution : type_of% @OMA.S_mo_13364.main :=
-  ⟨ConsensusApproximation.union_identity, ConsensusApproximation.normalize_anchor,
-    ConsensusApproximation.pair_identity,
-    ConsensusApproximation.optimal_anchor_exists, ConsensusApproximation.general,
-    ConsensusApproximation.three, ConsensusApproximation.copy_equivalence⟩
+open ConsensusApproximation in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_mo_13364.main := by
+  refine ⟨?_,?_,?_,?_,general,three,?_⟩
+  · intro ρ X L _ _ _ _ P σ
+    have h (x : X) : (labels (aligned P σ x)).card =
+        ∑ a : L, if a ∈ labels (aligned P σ x) then (1 : ℕ) else 0 := by
+      simp
+    simp only [unionCost, h]
+    rw [sum_comm]
+    apply sum_congr rfl
+    intro a _
+    exact sum_boole _ _
+  · intro ρ X L _ _ _ P σ r
+    let τ (j : ρ) := (σ j).trans (σ r).symm
+    refine ⟨τ, ?_, ?_⟩
+    · ext a
+      exact (σ r).symm_apply_apply a
+    · apply sum_congr rfl
+      intro x _
+      have h : labels (aligned P τ x) = (labels (aligned P σ x)).image (σ r).symm := by
+        simp only [labels, image_image]
+        rfl
+      rw [h, card_image_of_injective _ (σ r).symm.injective]
+  · intro ρ X L _ _ _ P r j σ
+    have ho (b : L) : overlap P r j (σ b) b =
+        ∑ x : X, if P r x = σ b ∧ P j x = b then (1 : ℕ) else 0 :=
+      (sum_boole _ _).symm
+    have hpoint (x : X) : (∑ b : L, if P r x = σ b ∧ P j x = b then (1 : ℕ) else 0) =
+        (if P r x = σ (P j x) then 1 else 0) := by
+      rw [sum_eq_single (P j x)]
+      · simp
+      · intro b _ hb
+        simp [Ne.symm hb]
+      · simp
+    simp only [ho]
+    rw [sum_comm]
+    simp only [pairCost, hpoint, ← sum_add_distrib]
+    calc
+      _ = ∑ _ : X, (1 : ℕ) := by
+        apply sum_congr rfl
+        intro x _
+        by_cases h : P r x = σ (P j x) <;> simp [disagreement, h]
+      _ = _ := by simp
+  · intro ρ X L _ _ _ P r
+    classical
+    have opt (j : ρ) : ∃ σ : Equiv.Perm L, ∀ π, pairCost P r j σ ≤ pairCost P r j π := by
+      obtain ⟨σ, _, hσ⟩ := exists_min_image univ (pairCost P r j)
+        (show (univ : Finset (Equiv.Perm L)).Nonempty from ⟨Equiv.refl _, mem_univ _⟩)
+      exact ⟨σ, fun π => hσ π (mem_univ _)⟩
+    choose a ha using opt
+    let σ (j : ρ) := if j = r then Equiv.refl L else a j
+    refine ⟨σ, by simp [σ], ?_⟩
+    intro j π
+    by_cases hj : j = r
+    · subst j
+      simp [σ, pairCost, disagreement]
+    · simpa only [σ, if_neg hj] using ha j π
+  · intro X L τ _ _ _ P r budget
+    constructor
+    · rintro ⟨σ, hσ⟩
+      let extσ : Alignment (Fin 3 ⊕ τ) L := Sum.elim σ (fun _ => σ r)
+      have h (x : X) : labels (aligned (withCopies P r) extσ x) = labels (aligned P σ x) := by
+        ext a
+        simp only [labels, mem_image, mem_univ, true_and]
+        constructor
+        · rintro ⟨i, hi⟩
+          cases i with
+          | inl i => exact ⟨i, hi⟩
+          | inr i => exact ⟨r, hi⟩
+        · rintro ⟨i, hi⟩
+          exact ⟨Sum.inl i, hi⟩
+      exact ⟨extσ, by simpa only [unionCost, h] using hσ⟩
+    · rintro ⟨σ, hσ⟩
+      let restrσ : Alignment (Fin 3) L := fun i => σ (Sum.inl i)
+      refine ⟨restrσ, le_trans ?_ hσ⟩
+      apply sum_le_sum
+      intro x _
+      apply card_le_card
+      intro a ha
+      obtain ⟨i, -, hi⟩ := mem_image.mp ha
+      exact mem_image.mpr ⟨Sum.inl i, mem_univ _, hi⟩

@@ -11,7 +11,7 @@ const EXTRA = {
     export const ${F("getLeaderboardKeptRead", "(M) => ({ value: M.board, ok: true })")}, ${F("getWindowBoard", "(M, m) => M.windows[m] ?? []")}, boardMadeAt = () => D.more.at;
     export const ${F("getSolvedKeptWhere", "(M, keep) => rows().filter((r) => keep(r.problem_id, r.handle))")}, ${F("getStepsWhere", "async (M, keep) => (await getSteps()).filter((s) => keep(s.id))")};
     export const ${F("isActive", "(M, id) => D.events.some((e) => e.problem_id === id)")}, ${F("getEventsOrNull", "(M, n, id, kind) => kind === 'submit' ? M.eventPage ?? [] : D.events.filter((e) => e.problem_id === id).slice(-n).reverse()")}, returnsKept = async () => null;
-    export const ${F("getContributionsOrNull", "(M, id) => M.shares[id] ?? []")}, ${F("elsewhereRead", "(M) => ({ reports: M.reports, read: true })")}, ${F("getCalendar", "(M) => M.days")};`,
+    export const ${F("getContributionsOrNull", "(M, id) => M.shares[id] ?? []")}, ${F("elsewhereRead", "(M) => ({ reports: M.reports, read: !M.reportsUnread })")}, ${F("getCalendar", "(M) => M.days")};`,
   "@/lib/submissions": `
     export const openStates = (list, by, pr) => new Map(list.prs.filter((p) => p.pr === pr).map((p) => [pr, { ...p, state: p.st, url: "https://github.com/x/y/pull/" + pr }]));`,
   "@/lib/sitewait": "export const siteWaits = async () => new Map();",

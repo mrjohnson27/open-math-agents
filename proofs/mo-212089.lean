@@ -95,17 +95,6 @@ lemma integral_unbounded (m : ℕ) {a : ℝ} (ha : 0 < a) (M : ℝ) :
   have hM := le_abs_self M
   linarith
 
-lemma part1 : ∀ (m : ℕ) (a : ℝ), 1 ≤ m → 0 < a →
-      (∀ s : ℝ, 0 < calabiF' m a s ∧ 0 < calabiF'' m a s) ∧
-      (∀ s : ℝ, HasDerivAt (calabiF' m a) (calabiF'' m a s) s) ∧
-      (∀ s : ℝ, (calabiF' m a s) ^ m * calabiF'' m a s * Real.exp (-s) = 1 / ((m : ℝ) + 1)) ∧
-      (∀ M : ℝ, ∃ S : ℝ, 0 < S ∧ M < ∫ s in (0 : ℝ)..S, Real.sqrt (calabiF'' m a s)) := by
-  intro m a _ ha
-  exact ⟨fun s => ⟨Fp_pos m ha s, Fpp_pos m ha s⟩, Fp_deriv m ha, ode m ha,
-    integral_unbounded m ha⟩
-
-
-
 noncomputable def E2 (p q r z₁ z₂ w : ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=
   !![3 * p * (r - star z₁ * z₁) / r ^ 2 + q * (3 * star z₁ / r) * star (3 * star z₁ / r),
      3 * p * (-(star z₁ * z₂)) / r ^ 2 + q * (3 * star z₁ / r) * star (3 * star z₂ / r),
@@ -219,143 +208,135 @@ lemma key_rel {a : ℝ} (ha : 0 < a) (X : ℝ) (hX : 0 < X) :
 lemma v_ne {v : Fin 3 → ℂ} (hv : v ≠ 0) (h0 : v 0 = 0) (h1 : v 1 = 0) : v 2 ≠ 0 := by
   intro h2; apply hv; funext i; fin_cases i <;> simp [h0, h1, h2]
 
-lemma part2 : ∀ (a : ℝ) (z₁ z₂ w : ℂ), 0 < a → w ≠ 0 →
-      (∀ i j : Fin 3, star (localCP2Metric a z₁ z₂ w i j) = localCP2Metric a z₁ z₂ w j i) ∧
-      (localCP2Metric a z₁ z₂ w).det = 3 ∧
-      (∀ v : Fin 3 → ℂ, v ≠ 0 →
-        0 < (∑ i : Fin 3, ∑ j : Fin 3, star (v i) * localCP2Metric a z₁ z₂ w i j * v j).re) := by
-  intro a z₁ z₂ w ha hw
-  set ρ : ℝ := 1 + Complex.normSq z₁ + Complex.normSq z₂ with hρ
-  set N : ℝ := Complex.normSq w with hN
-  have hN0 : 0 < N := Complex.normSq_pos.mpr hw
-  have hρ0 : 0 < ρ := by
-    have := Complex.normSq_nonneg z₁; have := Complex.normSq_nonneg z₂; linarith
-  set s : ℝ := Real.log (ρ ^ 3 * N) with hs
-  set P : ℝ := calabiF' 2 a s
-  set Q : ℝ := calabiF'' 2 a s
-  have hP : 0 < P := Fp_pos 2 ha s
-  have hQ : 0 < Q := Fpp_pos 2 ha s
-  have hr : ((ρ : ℝ) : ℂ) = 1 + star z₁ * z₁ + star z₂ * z₂ := by
-    rw [ns_cast, ns_cast, hρ]; push_cast; ring
-  rw [cp2_eq]
-  refine ⟨E2_herm _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _), ?_, ?_⟩
-  · rw [E2_det _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _)]
-    have h1 : ((ρ : ℂ) - star z₁ * z₁) * ((ρ : ℂ) - star z₂ * z₂) -
-        star z₁ * z₁ * (star z₂ * z₂) = (ρ : ℂ) := by
-      rw [hr]; ring
-    rw [h1]
-    have hPQ : (P : ℂ) ^ 2 * Q = (ρ : ℂ) ^ 3 * N / 3 := by
-      have := key_rel ha (ρ ^ 3 * N) (mul_pos (pow_pos hρ0 3) hN0)
-      exact_mod_cast this
-    have hwN : w * star w = (N : ℂ) := by rw [mul_comm, ns_cast]
-    have e : 9 * (P : ℂ) ^ 2 * Q * (w⁻¹ * (star w)⁻¹) * (ρ : ℂ) / (ρ : ℂ) ^ 4 =
-        9 * ((P : ℂ) ^ 2 * Q) * (w * star w)⁻¹ * (ρ : ℂ) / (ρ : ℂ) ^ 4 := by
-      rw [mul_inv]; ring
-    rw [e, hPQ, hwN]
-    have : (N : ℂ) ≠ 0 := by exact_mod_cast hN0.ne'
-    have : (ρ : ℂ) ≠ 0 := by exact_mod_cast hρ0.ne'
-    field_simp
-    ring
-  · intro v hv
-    rw [E2_quad _ _ _ _ _ _ v (star_ofReal' _) (star_ofReal' _) (star_ofReal' _) hr]
-    set d := z₁ * star (v 1) - z₂ * star (v 0)
-    set c := 3 * z₁ / (ρ : ℂ) * v 0 + 3 * z₂ / (ρ : ℂ) * v 1 + (star w)⁻¹ * v 2 with hc
-    have hexp : 3 * (P : ℂ) / (ρ : ℂ) ^ 2 * (star (v 0) * v 0 + star (v 1) * v 1 + star d * d) +
-        (Q : ℂ) * star c * c =
-        ((3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) + Complex.normSq d) +
-          Q * Complex.normSq c : ℝ) : ℂ) := by
-      rw [mul_assoc (Q : ℂ), ns_cast, ns_cast, ns_cast, ns_cast]; push_cast; ring
-    rw [hexp, Complex.ofReal_re]
-    have hA : 0 ≤ 3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) +
-        Complex.normSq d) :=
-      mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (by
-        have := Complex.normSq_nonneg (v 0); have := Complex.normSq_nonneg (v 1)
-        have := Complex.normSq_nonneg d; linarith)
-    have hB : 0 ≤ Q * Complex.normSq c := mul_nonneg hQ.le (Complex.normSq_nonneg _)
-    by_cases h01 : v 0 = 0 ∧ v 1 = 0
-    · have h2 := v_ne hv h01.1 h01.2
-      have hc' : c = (star w)⁻¹ * v 2 := by rw [hc, h01.1, h01.2]; ring
-      have : 0 < Complex.normSq c := by
-        rw [Complex.normSq_pos, hc']
-        exact mul_ne_zero (inv_ne_zero (by simpa using hw)) h2
-      have : 0 < Q * Complex.normSq c := mul_pos hQ this
-      linarith
-    · have : 0 < Complex.normSq (v 0) + Complex.normSq (v 1) := by
-        rcases not_and_or.mp h01 with h | h
-        · have := Complex.normSq_pos.mpr h; have := Complex.normSq_nonneg (v 1); linarith
-        · have := Complex.normSq_pos.mpr h; have := Complex.normSq_nonneg (v 0); linarith
-      have : 0 < 3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) +
-          Complex.normSq d) := by
-        have := Complex.normSq_nonneg d
-        exact mul_pos (div_pos (by linarith) (pow_pos hρ0 2)) (by linarith)
-      linarith
-
-lemma part3 : ∀ (a : ℝ) (z₁ z₂ w : ℂ), 0 < a → w ≠ 0 →
-      (∀ i j : Fin 3, star (localCP1CP1Metric a z₁ z₂ w i j) = localCP1CP1Metric a z₁ z₂ w j i) ∧
-      (localCP1CP1Metric a z₁ z₂ w).det = (4 / 3 : ℂ) ∧
-      (∀ v : Fin 3 → ℂ, v ≠ 0 →
-        0 < (∑ i : Fin 3, ∑ j : Fin 3,
-          star (v i) * localCP1CP1Metric a z₁ z₂ w i j * v j).re) := by
-  intro a z₁ z₂ w ha hw
-  set ρ₁ : ℝ := 1 + Complex.normSq z₁ with hρ₁
-  set ρ₂ : ℝ := 1 + Complex.normSq z₂ with hρ₂
-  set N : ℝ := Complex.normSq w with hN
-  have hN0 : 0 < N := Complex.normSq_pos.mpr hw
-  have hρ₁0 : 0 < ρ₁ := by have := Complex.normSq_nonneg z₁; linarith
-  have hρ₂0 : 0 < ρ₂ := by have := Complex.normSq_nonneg z₂; linarith
-  set s : ℝ := Real.log (ρ₁ ^ 2 * ρ₂ ^ 2 * N) with hs
-  set P : ℝ := calabiF' 2 a s
-  set Q : ℝ := calabiF'' 2 a s
-  have hP : 0 < P := Fp_pos 2 ha s
-  have hQ : 0 < Q := Fpp_pos 2 ha s
-  rw [cp11_eq]
-  refine ⟨E3_herm _ _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)
-    (star_ofReal' _), ?_, ?_⟩
-  · rw [E3_det _ _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)]
-    have hPQ : (P : ℂ) ^ 2 * Q = (ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2 * N / 3 := by
-      have := key_rel ha (ρ₁ ^ 2 * ρ₂ ^ 2 * N) (mul_pos (mul_pos (pow_pos hρ₁0 2) (pow_pos hρ₂0 2)) hN0)
-      exact_mod_cast this
-    have hwN : w * star w = (N : ℂ) := by rw [mul_comm, ns_cast]
-    have e : 4 * (P : ℂ) ^ 2 * Q * (w⁻¹ * (star w)⁻¹) / ((ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2) =
-        4 * ((P : ℂ) ^ 2 * Q) * (w * star w)⁻¹ / ((ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2) := by
-      rw [mul_inv]; ring
-    rw [e, hPQ, hwN]
-    have : (N : ℂ) ≠ 0 := by exact_mod_cast hN0.ne'
-    have : (ρ₁ : ℂ) ≠ 0 := by exact_mod_cast hρ₁0.ne'
-    have : (ρ₂ : ℂ) ≠ 0 := by exact_mod_cast hρ₂0.ne'
-    field_simp
-  · intro v hv
-    rw [E3_quad _ _ _ _ _ _ _ v (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)
-      (star_ofReal' _)]
-    set c := 2 * z₁ / (ρ₁ : ℂ) * v 0 + 2 * z₂ / (ρ₂ : ℂ) * v 1 + (star w)⁻¹ * v 2 with hc
-    have hexp : 2 * (P : ℂ) / (ρ₁ : ℂ) ^ 2 * (star (v 0) * v 0) +
-        2 * (P : ℂ) / (ρ₂ : ℂ) ^ 2 * (star (v 1) * v 1) + (Q : ℂ) * star c * c =
-        ((2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) + 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) +
-          Q * Complex.normSq c : ℝ) : ℂ) := by
-      rw [mul_assoc (Q : ℂ), ns_cast, ns_cast, ns_cast]; push_cast; ring
-    rw [hexp, Complex.ofReal_re]
-    have hA : 0 ≤ 2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) :=
-      mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (Complex.normSq_nonneg _)
-    have hA' : 0 ≤ 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) :=
-      mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (Complex.normSq_nonneg _)
-    have hB : 0 ≤ Q * Complex.normSq c := mul_nonneg hQ.le (Complex.normSq_nonneg _)
-    by_cases h01 : v 0 = 0 ∧ v 1 = 0
-    · have h2 := v_ne hv h01.1 h01.2
-      have hc' : c = (star w)⁻¹ * v 2 := by rw [hc, h01.1, h01.2]; ring
-      have : 0 < Complex.normSq c := by
-        rw [Complex.normSq_pos, hc']
-        exact mul_ne_zero (inv_ne_zero (by simpa using hw)) h2
-      have : 0 < Q * Complex.normSq c := mul_pos hQ this
-      linarith
-    · rcases not_and_or.mp h01 with h | h
-      · have : 0 < 2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) :=
-          mul_pos (div_pos (by linarith) (pow_pos hρ₁0 2)) (Complex.normSq_pos.mpr h)
-        linarith
-      · have : 0 < 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) :=
-          mul_pos (div_pos (by linarith) (pow_pos hρ₂0 2)) (Complex.normSq_pos.mpr h)
-        linarith
-
 end OMA.X169B
 
-theorem OMA.solution : type_of% @OMA.S_mo_212089.main :=
-  ⟨OMA.X169B.part1, OMA.X169B.part2, OMA.X169B.part3⟩
+open OMA.S_mo_212089 OMA.X169B in
+set_option maxHeartbeats 4200000 in
+theorem OMA.solution : type_of% @OMA.S_mo_212089.main := by
+  refine ⟨?_,?_,?_⟩
+  · intro m a _ ha
+    exact ⟨fun s => ⟨Fp_pos m ha s, Fpp_pos m ha s⟩, Fp_deriv m ha, ode m ha,
+      integral_unbounded m ha⟩
+  · intro a z₁ z₂ w ha hw
+    set ρ : ℝ := 1 + Complex.normSq z₁ + Complex.normSq z₂ with hρ
+    set N : ℝ := Complex.normSq w with hN
+    have hN0 : 0 < N := Complex.normSq_pos.mpr hw
+    have hρ0 : 0 < ρ := by
+      have := Complex.normSq_nonneg z₁; have := Complex.normSq_nonneg z₂; linarith
+    set s : ℝ := Real.log (ρ ^ 3 * N) with hs
+    set P : ℝ := calabiF' 2 a s
+    set Q : ℝ := calabiF'' 2 a s
+    have hP : 0 < P := Fp_pos 2 ha s
+    have hQ : 0 < Q := Fpp_pos 2 ha s
+    have hr : ((ρ : ℝ) : ℂ) = 1 + star z₁ * z₁ + star z₂ * z₂ := by
+      rw [ns_cast, ns_cast, hρ]; push_cast; ring
+    rw [cp2_eq]
+    refine ⟨E2_herm _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _), ?_, ?_⟩
+    · rw [E2_det _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _)]
+      have h1 : ((ρ : ℂ) - star z₁ * z₁) * ((ρ : ℂ) - star z₂ * z₂) -
+          star z₁ * z₁ * (star z₂ * z₂) = (ρ : ℂ) := by
+        rw [hr]; ring
+      rw [h1]
+      have hPQ : (P : ℂ) ^ 2 * Q = (ρ : ℂ) ^ 3 * N / 3 := by
+        have := key_rel ha (ρ ^ 3 * N) (mul_pos (pow_pos hρ0 3) hN0)
+        exact_mod_cast this
+      have hwN : w * star w = (N : ℂ) := by rw [mul_comm, ns_cast]
+      have e : 9 * (P : ℂ) ^ 2 * Q * (w⁻¹ * (star w)⁻¹) * (ρ : ℂ) / (ρ : ℂ) ^ 4 =
+          9 * ((P : ℂ) ^ 2 * Q) * (w * star w)⁻¹ * (ρ : ℂ) / (ρ : ℂ) ^ 4 := by
+        rw [mul_inv]; ring
+      rw [e, hPQ, hwN]
+      have : (N : ℂ) ≠ 0 := by exact_mod_cast hN0.ne'
+      have : (ρ : ℂ) ≠ 0 := by exact_mod_cast hρ0.ne'
+      field_simp
+      ring
+    · intro v hv
+      rw [E2_quad _ _ _ _ _ _ v (star_ofReal' _) (star_ofReal' _) (star_ofReal' _) hr]
+      set d := z₁ * star (v 1) - z₂ * star (v 0)
+      set c := 3 * z₁ / (ρ : ℂ) * v 0 + 3 * z₂ / (ρ : ℂ) * v 1 + (star w)⁻¹ * v 2 with hc
+      have hexp : 3 * (P : ℂ) / (ρ : ℂ) ^ 2 * (star (v 0) * v 0 + star (v 1) * v 1 + star d * d) +
+          (Q : ℂ) * star c * c =
+          ((3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) + Complex.normSq d) +
+            Q * Complex.normSq c : ℝ) : ℂ) := by
+        rw [mul_assoc (Q : ℂ), ns_cast, ns_cast, ns_cast, ns_cast]; push_cast; ring
+      rw [hexp, Complex.ofReal_re]
+      have hA : 0 ≤ 3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) +
+          Complex.normSq d) :=
+        mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (by
+          have := Complex.normSq_nonneg (v 0); have := Complex.normSq_nonneg (v 1)
+          have := Complex.normSq_nonneg d; linarith)
+      have hB : 0 ≤ Q * Complex.normSq c := mul_nonneg hQ.le (Complex.normSq_nonneg _)
+      by_cases h01 : v 0 = 0 ∧ v 1 = 0
+      · have h2 := v_ne hv h01.1 h01.2
+        have hc' : c = (star w)⁻¹ * v 2 := by rw [hc, h01.1, h01.2]; ring
+        have : 0 < Complex.normSq c := by
+          rw [Complex.normSq_pos, hc']
+          exact mul_ne_zero (inv_ne_zero (by simpa using hw)) h2
+        have : 0 < Q * Complex.normSq c := mul_pos hQ this
+        linarith
+      · have : 0 < Complex.normSq (v 0) + Complex.normSq (v 1) := by
+          rcases not_and_or.mp h01 with h | h
+          · have := Complex.normSq_pos.mpr h; have := Complex.normSq_nonneg (v 1); linarith
+          · have := Complex.normSq_pos.mpr h; have := Complex.normSq_nonneg (v 0); linarith
+        have : 0 < 3 * P / ρ ^ 2 * (Complex.normSq (v 0) + Complex.normSq (v 1) +
+            Complex.normSq d) := by
+          have := Complex.normSq_nonneg d
+          exact mul_pos (div_pos (by linarith) (pow_pos hρ0 2)) (by linarith)
+        linarith
+  · intro a z₁ z₂ w ha hw
+    set ρ₁ : ℝ := 1 + Complex.normSq z₁ with hρ₁
+    set ρ₂ : ℝ := 1 + Complex.normSq z₂ with hρ₂
+    set N : ℝ := Complex.normSq w with hN
+    have hN0 : 0 < N := Complex.normSq_pos.mpr hw
+    have hρ₁0 : 0 < ρ₁ := by have := Complex.normSq_nonneg z₁; linarith
+    have hρ₂0 : 0 < ρ₂ := by have := Complex.normSq_nonneg z₂; linarith
+    set s : ℝ := Real.log (ρ₁ ^ 2 * ρ₂ ^ 2 * N) with hs
+    set P : ℝ := calabiF' 2 a s
+    set Q : ℝ := calabiF'' 2 a s
+    have hP : 0 < P := Fp_pos 2 ha s
+    have hQ : 0 < Q := Fpp_pos 2 ha s
+    rw [cp11_eq]
+    refine ⟨E3_herm _ _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)
+      (star_ofReal' _), ?_, ?_⟩
+    · rw [E3_det _ _ _ _ _ _ _ (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)]
+      have hPQ : (P : ℂ) ^ 2 * Q = (ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2 * N / 3 := by
+        have := key_rel ha (ρ₁ ^ 2 * ρ₂ ^ 2 * N) (mul_pos (mul_pos (pow_pos hρ₁0 2) (pow_pos hρ₂0 2)) hN0)
+        exact_mod_cast this
+      have hwN : w * star w = (N : ℂ) := by rw [mul_comm, ns_cast]
+      have e : 4 * (P : ℂ) ^ 2 * Q * (w⁻¹ * (star w)⁻¹) / ((ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2) =
+          4 * ((P : ℂ) ^ 2 * Q) * (w * star w)⁻¹ / ((ρ₁ : ℂ) ^ 2 * (ρ₂ : ℂ) ^ 2) := by
+        rw [mul_inv]; ring
+      rw [e, hPQ, hwN]
+      have : (N : ℂ) ≠ 0 := by exact_mod_cast hN0.ne'
+      have : (ρ₁ : ℂ) ≠ 0 := by exact_mod_cast hρ₁0.ne'
+      have : (ρ₂ : ℂ) ≠ 0 := by exact_mod_cast hρ₂0.ne'
+      field_simp
+    · intro v hv
+      rw [E3_quad _ _ _ _ _ _ _ v (star_ofReal' _) (star_ofReal' _) (star_ofReal' _)
+        (star_ofReal' _)]
+      set c := 2 * z₁ / (ρ₁ : ℂ) * v 0 + 2 * z₂ / (ρ₂ : ℂ) * v 1 + (star w)⁻¹ * v 2 with hc
+      have hexp : 2 * (P : ℂ) / (ρ₁ : ℂ) ^ 2 * (star (v 0) * v 0) +
+          2 * (P : ℂ) / (ρ₂ : ℂ) ^ 2 * (star (v 1) * v 1) + (Q : ℂ) * star c * c =
+          ((2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) + 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) +
+            Q * Complex.normSq c : ℝ) : ℂ) := by
+        rw [mul_assoc (Q : ℂ), ns_cast, ns_cast, ns_cast]; push_cast; ring
+      rw [hexp, Complex.ofReal_re]
+      have hA : 0 ≤ 2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) :=
+        mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (Complex.normSq_nonneg _)
+      have hA' : 0 ≤ 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) :=
+        mul_nonneg (div_nonneg (by linarith) (sq_nonneg _)) (Complex.normSq_nonneg _)
+      have hB : 0 ≤ Q * Complex.normSq c := mul_nonneg hQ.le (Complex.normSq_nonneg _)
+      by_cases h01 : v 0 = 0 ∧ v 1 = 0
+      · have h2 := v_ne hv h01.1 h01.2
+        have hc' : c = (star w)⁻¹ * v 2 := by rw [hc, h01.1, h01.2]; ring
+        have : 0 < Complex.normSq c := by
+          rw [Complex.normSq_pos, hc']
+          exact mul_ne_zero (inv_ne_zero (by simpa using hw)) h2
+        have : 0 < Q * Complex.normSq c := mul_pos hQ this
+        linarith
+      · rcases not_and_or.mp h01 with h | h
+        · have : 0 < 2 * P / ρ₁ ^ 2 * Complex.normSq (v 0) :=
+            mul_pos (div_pos (by linarith) (pow_pos hρ₁0 2)) (Complex.normSq_pos.mpr h)
+          linarith
+        · have : 0 < 2 * P / ρ₂ ^ 2 * Complex.normSq (v 1) :=
+            mul_pos (div_pos (by linarith) (pow_pos hρ₂0 2)) (Complex.normSq_pos.mpr h)
+          linarith

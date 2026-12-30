@@ -478,39 +478,12 @@ theorem stable_exists (A Q : Matrix (Fin d) (Fin d) ℝ) (hQ : Q.PosSemidef)
 end
 
 section
-theorem full :
-    ∀ {d : ℕ} (A Q : Matrix (Fin d) (Fin d) ℝ), Q.PosSemidef →
-    (∀ (x : Fin d → ℝ) (i : Fin d),
-      HasDerivWithinAt (fun t => action A Q t x (fun y => y i)) ((A *ᵥ x) i) (Ici 0) 0) ∧
-    (∀ (x : Fin d → ℝ) (i j : Fin d),
-      HasDerivWithinAt (fun t => action A Q t x (fun y => y i*y j))
-        (Q i j+(A *ᵥ x) i*x j + x i*(A *ᵥ x) j) (Ici 0) 0) ∧
-    (∀ (x : Fin d → ℝ) (ξ : EuclideanSpace ℝ (Fin d)),
-      HasDerivWithinAt (fun t => charFun (transition A Q t x) ξ)
-        (Complex.exp ((ξ.ofLp ⬝ᵥ x : ℝ)*Complex.I) *
-          ((ξ.ofLp ⬝ᵥ (A *ᵥ x):ℝ)*Complex.I - (ξ.ofLp ⬝ᵥ (Q *ᵥ ξ.ofLp):ℝ)/2)) (Ici 0) 0) ∧
-    (∀ (C : Matrix (Fin d) (Fin d) ℝ), C.PosSemidef →
-      (∀ t ≥ (0:ℝ), ∀ i j : Fin d,
-        (∫ x : EuclideanSpace ℝ (Fin d), action A Q t x.ofLp (fun y => y i*y j) ∂multivariateGaussian 0 C)
-          = covariance A Q C t i j) ∧
-      covariance A Q C 0=C ∧
-      (∀ t, HasDerivAt (covariance A Q C) (A*covariance A Q C t+covariance A Q C t*Aᵀ+Q) t) ∧
-      (∀ t s, covariance A Q C (t+s)=covariance A Q (covariance A Q C s) t) ∧
-      ((∀ t ≥ (0:ℝ), covariance A Q C t=C) ↔ A*C+C*Aᵀ+Q=0) ∧
-      (IsUnit C.det → ((A*C+C*Aᵀ+Q=0 ↔ C⁻¹*A+Aᵀ*C⁻¹+C⁻¹*Q*C⁻¹=0) ∧
-        (A*C+C*Aᵀ+Q=0 ↔ ∃ J : Matrix (Fin d) (Fin d) ℝ, Jᵀ = -J ∧ A = (J-(1/2:ℝ) • Q)*C⁻¹))) ∧
-      (∀ t ≥ (0:ℝ), ∀ i j : Fin d,
-        (∫ x : EuclideanSpace ℝ (Fin d), x j * action A Q t x.ofLp (fun y => y i) ∂multivariateGaussian 0 C)
-          = lag A C t i j) ∧
-      (A*C+C*Aᵀ+Q=0 → IsUnit Q.det → ∀ t : ℝ, t≠0 →
-        Q⁻¹*(deriv (lag A C) t-A*lag A C t) = flux A t)) ∧
-    (Tendsto (flow A) atTop (𝓝 0) →
-      (∃ C : Matrix (Fin d) (Fin d) ℝ, C.PosSemidef ∧ A*C+C*Aᵀ+Q=0 ∧
-        Tendsto (noiseCov A Q) atTop (𝓝 C) ∧ (∀ D, A*D+D*Aᵀ+Q=0 → D=C)) ∧
-      (IntegrableOn (transported A Q) (Ioi (0:ℝ)) →
-        A*infiniteCov A Q+infiniteCov A Q*Aᵀ+Q=0)) ∧
-    (∀ R ≥ (0:ℝ), ∀ φ ψ : ℝ → ℝ, (∀ t, HasDerivAt φ (ψ t) t) → Continuous ψ → φ (-R)=0 →
-      (∫ t in -R..R, ψ t • flux A t - φ t • (Aᵀ * flux A t)) = φ 0 • (1 : Matrix (Fin d) (Fin d) ℝ)) := by
+end
+
+end OMA.S_mo_307613
+
+open OMA.S_mo_307613 in
+theorem OMA.solution : type_of% @OMA.S_mo_307613.main := by
   intro d A Q hQ
   refine ⟨generator_linear A Q,generator_quadratic A Q hQ,generator_symbol A Q hQ,?_,?_,green_identity A⟩
   · intro C hC
@@ -522,9 +495,3 @@ theorem full :
     have hCT : Cᵀ=C := by simpa only [Matrix.IsHermitian,Matrix.conjTranspose_eq_transpose_of_trivial] using hC.isHermitian
     exact ⟨precision_iff A Q C hc,drift_freedom A Q C hQT hCT hc⟩
   · intro hs; exact ⟨stable_exists A Q hQ hs,stationary_integral A Q hs⟩
-end
-
-end OMA.S_mo_307613
-
-theorem OMA.solution : type_of% @OMA.S_mo_307613.main := by
-  exact OMA.S_mo_307613.full

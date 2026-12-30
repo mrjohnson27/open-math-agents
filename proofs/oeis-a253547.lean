@@ -50,19 +50,7 @@ private theorem growing (k : ℕ) :
 private theorem star_profile {k u d} (H : Profile k u d) (x y : ℤ) :
     star k (x,y) ↔ u x y ∧ u (x-1) y ∧ u x (y-1) ∧
      d (x-1) (y-1) ∧ d (x-1) y ∧ d x (y-1) := by
-  change ((stage k).1 x y ∧ (stage k).1 (x-1) y ∧ (stage k).1 x (y-1) ∧
-     (stage k).2 (x-1) (y-1) ∧ (stage k).2 (x-1) y ∧ (stage k).2 x (y-1)) ↔ _
-  simp only [H.1,H.2]
-
-private def Region6 (b t l h x y : ℤ) : Prop :=
-  b≤x ∧ x≤t ∧ b≤y ∧ y≤t ∧ l≤x+y ∧ x+y≤h
-
-private theorem evenStar (k : ℕ) (x y : ℤ) :
-    star (2*k+5) (x,y) ↔ Region6 (-1-k) (k+2) (-1-k) (k+1) x y := by
-  rw [star_profile (growing k).1]; unfold U D Region6; omega
-private theorem oddStar (k : ℕ) (x y : ℤ) :
-    star (2*k+6) (x,y) ↔ Region6 (-2-k) (k+2) (-1-k) (k+2) x y := by
-  rw [star_profile (growing k).2]; unfold U D Region6; omega
+  simp only [OMA.S_oeis_a253547.star,H.1,H.2]
 
 private noncomputable def sq (b t : ℤ) : Finset (ℤ×ℤ) := Icc b t ×ˢ Icc b t
 private noncomputable def polygon (b t j h : ℤ) : Finset (ℤ×ℤ) :=
@@ -70,18 +58,11 @@ private noncomputable def polygon (b t j h : ℤ) : Finset (ℤ×ℤ) :=
 
 private lemma lowCount (b t j : ℤ) (_hj : 0≤j) (hw : j≤t-b) :
     ((sq b t).filter fun p => p.1+p.2 < 2*b+j).card = ((j+1).toNat).choose 2 := by
-  let f : (ℤ×ℤ) → ℤ×ℤ := fun p => (p.1-b,b+j-p.2)
-  have bij : Function.Bijective f := by
-    constructor
-    · rintro ⟨x,y⟩ ⟨u,v⟩ e
-      have ex := congrArg Prod.fst e
-      have ey := congrArg Prod.snd e
-      dsimp [f] at ex ey
-      exact Prod.ext (by dsimp; omega) (by dsimp; omega)
-    · rintro ⟨x,y⟩; exact ⟨(b+x,b+j-y),Prod.ext (by dsimp [f]; omega) (by dsimp [f]; omega)⟩
+  let f : (ℤ×ℤ) → ℤ×ℤ := fun p => (p.1,2*b+j-p.2)
+  have inv : Function.Involutive f := by intro p; simp [f]
   calc
-    _ = (((Icc 0 j) ×ˢ (Icc 0 j)).filter fun p => p.1<p.2).card := by
-      apply card_bijective f bij
+    _ = (((Icc b (b+j)) ×ˢ (Icc b (b+j))).filter fun p => p.1<p.2).card := by
+      apply card_bijective f inv.bijective
       rintro ⟨x,y⟩
       simp only [sq,f,mem_filter,mem_product,mem_Icc]
       omega
@@ -90,7 +71,7 @@ private lemma lowCount (b t j : ℤ) (_hj : 0≤j) (hw : j≤t-b) :
 private lemma highCount (b t h : ℤ) (hh : 0≤h) (hw : h≤t-b) :
     ((sq b t).filter fun p => 2*t-h < p.1+p.2).card = ((h+1).toNat).choose 2 := by
   let f : (ℤ×ℤ) → ℤ×ℤ := fun p => (b+t-p.1,b+t-p.2)
-  have inv : Function.Involutive f := by rintro ⟨x,y⟩; exact Prod.ext (by dsimp [f]; omega) (by dsimp [f]; omega)
+  have inv : Function.Involutive f := by intro p; simp [f]
   rw [← lowCount b t h hh hw]
   apply card_bijective f inv.bijective
   rintro ⟨x,y⟩
@@ -101,23 +82,14 @@ private theorem polyCount (b t j h : ℤ) (hj : 0≤j) (hh : 0≤h)
     (hjw : j≤t-b) (hhw : h≤t-b) :
     2*((polygon b t j h).card:ℚ) =
       2*((t:ℚ)-b+1)^2-((j:ℚ)+1)*j-((h:ℚ)+1)*h := by
-  let low := (sq b t).filter fun p => p.1+p.2 < 2*b+j
-  let high := (sq b t).filter fun p => 2*t-h < p.1+p.2
-  let middle := polygon b t j h
-  have dh : Disjoint low high := by
-    rw [disjoint_left]; rintro ⟨x,y⟩ h1 h2
-    simp only [low,high,mem_filter] at h1 h2; omega
-  have dm : Disjoint (low ∪ high) middle := by
-    rw [disjoint_left]; rintro ⟨x,y⟩ h1 h2
-    simp only [low,high,middle,polygon,mem_filter,mem_union] at h1 h2; omega
-  have cover : (low ∪ high) ∪ middle = sq b t := by
-    ext ⟨x,y⟩
-    by_cases hm : (x,y) ∈ sq b t
-    · simp [low,high,middle,polygon,hm]; omega
-    · simp [low,high,middle,polygon,hm]
-  have cardEq := congrArg Finset.card cover
-  rw [card_union_of_disjoint dm,card_union_of_disjoint dh] at cardEq
-  change ((sq b t).filter _).card + ((sq b t).filter _).card + (polygon b t j h).card = _ at cardEq
+  have cardEq : ((sq b t).filter fun p => p.1+p.2 < 2*b+j).card +
+      ((sq b t).filter fun p => 2*t-h < p.1+p.2).card +
+      (polygon b t j h).card = (sq b t).card := by
+    simp only [polygon,card_filter,←sum_add_distrib]
+    rw [show (sq b t).card = ∑ _ ∈ sq b t, 1 by simp]
+    apply sum_congr rfl
+    intro p _
+    split_ifs <;> omega
   rw [lowCount _ _ _ hj hjw,highCount _ _ _ hh hhw] at cardEq
   simp only [sq,card_product,Int.card_Icc] at cardEq
   have E := congrArg (fun k : ℕ => (k:ℚ)) cardEq
@@ -148,7 +120,7 @@ private theorem firsts : a 0=0 ∧ a 1=0 ∧ a 2=0 ∧ a 3=0 ∧ a 4=1 ∧ a 5=3
 
 private theorem evenVal (k : ℕ) : a (2*k+6)=3*(k:ℚ)^2+11*k+9 := by
   have e := @countFrom (2*k+5) (polygon (-1-k) (k+2) (k+1) (k+3)) (by
-    intro x y; rw [evenStar]; simp only [Region6,polygon,sq,mem_filter,mem_product,mem_Icc]; omega)
+    intro x y; rw [star_profile (growing k).1]; simp only [U,D,polygon,sq,mem_filter,mem_product,mem_Icc]; omega)
   have h := polyCount (-1-k) (k+2) (k+1) (k+3) (by omega) (by omega) (by omega) (by omega)
   change a (2*k+6) = _ at e
   rw [← e] at h
@@ -157,7 +129,7 @@ private theorem evenVal (k : ℕ) : a (2*k+6)=3*(k:ℚ)^2+11*k+9 := by
 
 private theorem oddVal (k : ℕ) : a (2*k+7)=3*(k:ℚ)^2+14*k+16 := by
   have e := @countFrom (2*k+6) (polygon (-2-k) (k+2) (k+3) (k+2)) (by
-    intro x y; rw [oddStar]; simp only [Region6,polygon,sq,mem_filter,mem_product,mem_Icc]; omega)
+    intro x y; rw [star_profile (growing k).2]; simp only [U,D,polygon,sq,mem_filter,mem_product,mem_Icc]; omega)
   have h := polyCount (-2-k) (k+2) (k+3) (k+2) (by omega) (by omega) (by omega) (by omega)
   change a (2*k+7) = _ at e
   rw [← e] at h
@@ -177,13 +149,13 @@ private theorem closed (n : ℕ) (hn : 6≤n) :
 
 private theorem recurrence (n : ℕ) (hn : 10≤n) :
     a n = 2*a (n-1)-2*a (n-3)+a (n-4) := by
-  obtain ⟨t,rfl⟩ : ∃t, n=t+10 := ⟨n-10,by omega⟩
+  obtain ⟨t,rfl⟩ := Nat.exists_eq_add_of_le' hn
   have h0 := closed (t+10) (by omega)
   have h1 := closed (t+9) (by omega)
   have h3 := closed (t+7) (by omega)
   have h4 := closed (t+6) (by omega)
   norm_num [pow_add] at h0 h1 h3 h4
-  rw [show t+10-1=t+9 by omega,show t+10-3=t+7 by omega,show t+10-4=t+6 by omega]
+  simp only [Nat.reduceSubDiff]
   linear_combination (h0-2*h1+2*h3-h4)/8
 
 private lemma gf : (X-1)^3*(X+1)*series = -(X^4)*(2*X^5-4*X^4+3*X^2+X+1) := by
@@ -193,16 +165,12 @@ private lemma gf : (X-1)^3*(X+1)*series = -(X^4)*(2*X^5-4*X^4+3*X^2+X+1) := by
     intro n
     simp only [map_sub,map_add,coeff_C_mul,coeff_X_pow_mul',coeff_X_pow,series,coeff_mk]
     by_cases h : 10≤n
-    · simp only [if_pos (show 1≤n by omega),if_pos (show 3≤n by omega),if_pos (show 4≤n by omega),
-        if_neg (show n≠9 by omega),if_neg (show n≠8 by omega),if_neg (show n≠6 by omega),
-        if_neg (show n≠5 by omega),if_neg (show n≠4 by omega)]
+    · simp (disch := omega) only [if_pos,if_neg]
       linarith [recurrence n h]
     · rcases firsts with ⟨h0,h1,h2,h3,h4,h5⟩
-      have h6 : a 6=9 := by simpa using evenVal 0
-      have h7 : a 7=16 := by simpa using oddVal 0
-      have h8 : a 8=23 := by convert evenVal 1 using 1; norm_num
-      have h9 : a 9=33 := by convert oddVal 1 using 1; norm_num
-      interval_cases n <;> norm_num [h0,h1,h2,h3,h4,h5,h6,h7,h8,h9]
+      have hv (k) (hk : 6 ≤ k) : a k = (27-3*(-1:ℚ)^k-28*k+6*k^2)/8 := by
+        rw [← closed k hk]; ring
+      interval_cases n <;> norm_num [h0,h1,h2,h3,h4,h5,hv]
   simp only [map_ofNat] at E
   linear_combination -E
 

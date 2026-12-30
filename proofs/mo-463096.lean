@@ -4,19 +4,6 @@ open OMA.S_mo_463096
 
 namespace OMA.P_mo_463096
 
-lemma ratio (x y : ℝ) (hx : 0 < x) (hy : 0 < y) :
-    y / Real.sqrt (x * y) = Real.sqrt y / Real.sqrt x := by
-  rw [Real.sqrt_mul hx.le]
-  have hxp := Real.sqrt_pos.2 hx
-  have hyp := Real.sqrt_pos.2 hy
-  field_simp
-  nlinarith [Real.sq_sqrt hy.le]
-
-lemma ratio' (x y : ℝ) (hx : 0 < x) (hy : 0 < y) :
-    y / Real.sqrt (y * x) = Real.sqrt y / Real.sqrt x := by
-  rw [mul_comm y x]
-  exact ratio x y hx hy
-
 lemma bound (a b c d : ℝ)
     (h : a * (2 + b^2 + c^2 + d^2 + b^2*c^2*d^2) = 2*(b+c+d)) :
     a^2 ≤ 3/2 := by
@@ -44,30 +31,19 @@ end OMA.P_mo_463096
 
 open OMA.P_mo_463096
 
+set_option maxHeartbeats 800000 in
 theorem OMA.solution : type_of% @OMA.S_mo_463096.main := by
   intro x₁ x₂ x₃ x₄ hx₁ hx₂ hx₃ hx₄
   constructor
   · rintro ⟨h1,h2,h3,h4⟩
-    rw [ratio x₁ x₂ hx₁ hx₂, ratio x₁ x₃ hx₁ hx₃, ratio x₁ x₄ hx₁ hx₄] at h1
-    rw [ratio' x₂ x₁ hx₂ hx₁, ratio x₂ x₃ hx₂ hx₃, ratio x₂ x₄ hx₂ hx₄] at h2
-    rw [ratio' x₃ x₁ hx₃ hx₁, ratio' x₃ x₂ hx₃ hx₂, ratio x₃ x₄ hx₃ hx₄] at h3
-    rw [ratio' x₄ x₁ hx₄ hx₁, ratio' x₄ x₂ hx₄ hx₂, ratio' x₄ x₃ hx₄ hx₃] at h4
-    have ha := Real.sqrt_pos.2 hx₁
-    have hb := Real.sqrt_pos.2 hx₂
-    have hc := Real.sqrt_pos.2 hx₃
-    have hd := Real.sqrt_pos.2 hx₄
-    have ha2 := Real.sq_sqrt hx₁.le
-    have hb2 := Real.sq_sqrt hx₂.le
-    have hc2 := Real.sq_sqrt hx₃.le
-    have hd2 := Real.sq_sqrt hx₄.le
-    generalize Real.sqrt x₁ = a at *
-    generalize Real.sqrt x₂ = b at *
-    generalize Real.sqrt x₃ = c at *
-    generalize Real.sqrt x₄ = d at *
-    subst x₁
-    subst x₂
-    subst x₃
-    subst x₄
+    have root {x : ℝ} (h : 0 < x) : ∃ a : ℝ, 0 < a ∧ a^2=x :=
+      ⟨_, Real.sqrt_pos.mpr h,Real.sq_sqrt h.le⟩
+    obtain ⟨a,ha,rfl⟩ := root hx₁
+    obtain ⟨b,hb,rfl⟩ := root hx₂
+    obtain ⟨c,hc,rfl⟩ := root hx₃
+    obtain ⟨d,hd,rfl⟩ := root hx₄
+    simp only [Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq ha.le, Real.sqrt_sq hb.le,
+      Real.sqrt_sq hc.le, Real.sqrt_sq hd.le] at h1 h2 h3 h4
     have hA : a * (2+b^2+c^2+d^2+b^2*c^2*d^2) = 2*(b+c+d) := by
       field_simp [ha.ne'] at h1
       linarith only [h1]

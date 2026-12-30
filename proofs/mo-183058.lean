@@ -43,14 +43,18 @@ lemma int_pow (n : ℕ) : (∫ x in (0 : ℝ)..1, x ^ n) = 1 / ((n : ℝ) + 1) :
   rw [integral_pow]
   simp
 
-lemma main_aux (w : ℝ → ℝ) (c C : ℝ) (hc : 0 < c)
-    (hw : ∀ x ∈ Set.Icc (0 : ℝ) 1, c ≤ w x ∧ w x ≤ C)
-    (hi : IntervalIntegrable w MeasureTheory.volume 0 1) (k : ℕ) :
-    0 ≤ ((∫ x in (0 : ℝ)..1, x ^ (2*k) * w x) - 2 * (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x)
-        + (∫ x in (0 : ℝ)..1, x ^ (2*k+2) * w x)) / (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x) ∧
-    ((∫ x in (0 : ℝ)..1, x ^ (2*k) * w x) - 2 * (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x)
-        + (∫ x in (0 : ℝ)..1, x ^ (2*k+2) * w x)) / (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x)
-      ≤ (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2) := by
+end OMA.P183058
+
+open OMA.P183058 OMA.S_mo_183058 in
+set_option maxHeartbeats 750000 in
+theorem OMA.solution : type_of% @OMA.S_mo_183058.main := by
+  intro w c C hc hw hi _
+  have hs : Summable (fun k : ℕ => (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2)) := by
+    apply Summable.mul_left
+    have h := (summable_nat_add_iff 1).mpr (Real.summable_one_div_nat_pow.mpr (by norm_num : 1 < 2))
+    simpa using h
+  refine Summable.of_norm_bounded hs fun k => ?_
+  unfold moment
   have hcC : c ≤ C := le_trans (hw 0 (by simp)).1 (hw 0 (by simp)).2
   have hC : 0 < C := lt_of_lt_of_le hc hcC
   have hk : (0 : ℝ) ≤ k := Nat.cast_nonneg k
@@ -70,15 +74,9 @@ lemma main_aux (w : ℝ → ℝ) (c C : ℝ) (hc : 0 < c)
       have : x ^ (2*k) - 2 * x ^ (2*k+1) + x ^ (2*k+2) = x ^ (2*k) * (1 - x) ^ 2 := by ring
       rw [this]
       exact mul_nonneg (pow_nonneg hx.1 _) (sq_nonneg _))
-  have e1 : (∫ x in (0 : ℝ)..1, (x ^ (2*k) - 2 * x ^ (2*k+1) + x ^ (2*k+2)) * w x)
-      = (∫ x in (0 : ℝ)..1, x ^ (2*k) * w x) - 2 * (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x)
-        + (∫ x in (0 : ℝ)..1, x ^ (2*k+2) * w x) := by
-    rw [← intervalIntegral.integral_const_mul,
+  rw [← intervalIntegral.integral_const_mul,
       ← intervalIntegral.integral_sub (hint _) ((hint _).const_mul 2),
       ← intervalIntegral.integral_add ((hint _).sub ((hint _).const_mul 2)) (hint _)]
-    congr 1
-    funext x
-    ring
   have e2 : (∫ x in (0 : ℝ)..1, (x ^ (2*k) - 2 * x ^ (2*k+1) + x ^ (2*k+2)))
       = 2 / ((2 * (k : ℝ) + 1) * (2 * k + 2) * (2 * k + 3)) := by
     rw [intervalIntegral.integral_add ((hpi _).sub ((hpi _).const_mul 2)) (hpi _),
@@ -87,36 +85,11 @@ lemma main_aux (w : ℝ → ℝ) (c C : ℝ) (hc : 0 < c)
     push_cast
     field_simp
     ring
-  rw [e1, e2] at hN
-  obtain ⟨hN1, hN2⟩ := hN
-  set N := (∫ x in (0 : ℝ)..1, x ^ (2*k) * w x) - 2 * (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x)
-        + (∫ x in (0 : ℝ)..1, x ^ (2*k+2) * w x) with hNdef
-  set D := (∫ x in (0 : ℝ)..1, x ^ (2*k+1) * w x) with hDdef
-  have hDpos : 0 < D := lt_of_lt_of_le (by positivity) hD
-  have hN0 : 0 ≤ N := le_trans (by positivity) hN1
-  refine ⟨div_nonneg hN0 hDpos.le, ?_⟩
-  rw [div_le_iff₀ hDpos]
-  have h3 : (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2) * (c * (1 / (2 * (k : ℝ) + 1 + 1)))
-      ≤ (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2) * D :=
-    mul_le_mul_of_nonneg_left hD (by positivity)
-  refine le_trans hN2 (le_trans ?_ h3)
-  have e3 : (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2) * (c * (1 / (2 * (k : ℝ) + 1 + 1)))
-      = C * (2 / (((k : ℝ) + 1) ^ 2 * (2 * k + 2))) := by
-    field_simp
-    ring
-  rw [e3]
-  apply mul_le_mul_of_nonneg_left _ hC.le
-  apply div_le_div_of_nonneg_left (by norm_num) (by positivity)
+  rw [e2] at hN
+  simp only [add_mul,sub_mul,mul_assoc] at hN
+  rw [show (2:ℝ)*k+1+1 = 2*k+2 by ring] at hD
+  have hp := lt_of_lt_of_le (by positivity) hD
+  rw [Real.norm_eq_abs,abs_of_nonneg (div_nonneg (le_trans (by positivity) hN.1) hp.le)]
+  refine (div_le_div₀ (by positivity) hN.2 (by positivity) hD).trans ?_
+  field_simp
   nlinarith
-
-end OMA.P183058
-
-theorem OMA.solution : type_of% @OMA.S_mo_183058.main := by
-  intro w c C hc hw hi _
-  have hs : Summable (fun k : ℕ => (2 * C / c) * (1 / ((k : ℝ) + 1) ^ 2)) := by
-    apply Summable.mul_left
-    have h := (summable_nat_add_iff 1).mpr (Real.summable_one_div_nat_pow.mpr (by norm_num : 1 < 2))
-    simpa using h
-  refine Summable.of_nonneg_of_le (fun k => ?_) (fun k => ?_) hs
-  · exact (OMA.P183058.main_aux w c C hc hw hi k).1
-  · exact (OMA.P183058.main_aux w c C hc hw hi k).2

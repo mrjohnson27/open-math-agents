@@ -41,7 +41,6 @@ theorem OMA.solution : type_of% @OMA.S_mse_3578846.main := by
     have hcontinuous : Continuous affine := by
       apply ContinuousMap.continuous_of_continuous_uncurry
       change Continuous (fun p : (ℝ × ℝ) × Interval => p.1.1 + p.1.2 * (p.2 : ℝ))
-      exact (continuous_fst.comp continuous_fst).add
-        ((continuous_snd.comp continuous_fst).mul (continuous_subtype_val.comp continuous_snd))
+      fun_prop
     change IsProbabilityMeasure ((uniform01.prod uniform01).map affine)
     exact Measure.isProbabilityMeasure_map hcontinuous.measurable.aemeasurable

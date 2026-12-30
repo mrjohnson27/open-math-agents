@@ -1,622 +1,387 @@
 import OMAStatements.S_mo_327635
-
 open OMA.S_mo_327635
 
-namespace BraidedLobsters
+namespace LobsterProof
 
 variable {X : Type} {m : X → X → X → X}
 
-abbrev Between (m : X → X → X → X) (a b c : X) : Prop := m a b c = b
--- At the root, two points share a direction if their rooted meet is above the root.
-abbrev Dir (m : X → X → X → X) (o a b : X) : Prop := m o a b ≠ o
+def R (m : X → X → X → X) (o a b : X) : Prop := m o a b = a
 
-theorem dir_of_between {o a b : X} (H : Between m o a b) (E : a ≠ o) : Dir m o a b :=
-  H.trans_ne E
+lemma rev (h : IsMedian m) (a b c : X) : m a b c = m c b a :=
+  (h.2.1 a b c).trans (h.2.2.1 c a b)
 
--- The axis consists of points between their immediate backward and forward images.
-abbrev Axis (m : X → X → X → X) (f : Equiv.Perm X) : Set X :=
-  {x | Between m (f.symm x) x (f x)}
+lemma front (h : IsMedian m) (a b c : X) : m a b c = m b a c :=
+  (h.2.2.1 a b c).trans (h.2.1 a c b)
 
-abbrev Respects (m : X → X → X → X) (f : Equiv.Perm X) : Prop :=
-  ∀ x y z, f (m x y z) = m (f x) (f y) (f z)
+lemma assoc (h : IsMedian m) (o a b c : X) :
+    m o (m o a b) c = m o a (m o b c) := by
+  simpa only [front h o] using h.2.2.2 a o b c
 
-theorem map_between {f : Equiv.Perm X} (F : Respects m f) {a b c : X}
-    (H : Between m a b c) : Between m (f a) (f b) (f c) :=
-  (F a b c).symm.trans (congrArg f H)
+lemma reflR (h : IsMedian m) (o a : X) : R m o a a := h.1 o a
 
-theorem symm_respects {f : Equiv.Perm X} (F : Respects m f) : Respects m f.symm := by
-  intro a b c
-  apply f.injective
-  simp only [Equiv.apply_symm_apply, F]
+lemma botR (h : IsMedian m) (o a : X) : R m o o a :=
+  (rev h o o a).trans (h.1 a o)
 
-theorem axis_image {f g : Equiv.Perm X} (F : Respects m f)
-    (C : ∀ x, f (g x) = g (f x)) {x : X} (H : x ∈ Axis m g) : f x ∈ Axis m g := by
-  have C' : f (g.symm x) = g.symm (f x) := by
-    apply g.injective
-    rw [← C, g.apply_symm_apply, g.apply_symm_apply]
-  have K := map_between F H
-  rw [C, C'] at K
-  exact K
+lemma flipR (h : IsMedian m) {o a b : X} (e : R m o a b) : R m b a o :=
+  (rev h b a o).trans e
 
-theorem symm_comm {f g : Equiv.Perm X} (C : ∀ x, f (g x) = g (f x)) (x : X) :
-    f.symm (g x) = g (f.symm x) := by
-  apply f.injective
-  rw [C, f.apply_symm_apply, f.apply_symm_apply]
+lemma antiR (h : IsMedian m) {o a b : X} (e : R m o a b) (f : R m o b a) : a = b :=
+  e.symm.trans ((h.2.2.1 o a b).trans f)
 
-theorem swap₁₂ (h : IsLobster m) (a b c : X) : m a b c = m b a c :=
-  (h.1.2.2.1 a b c).trans (h.1.2.1 a c b)
+lemma transR (h : IsMedian m) {o a b c : X} (e : R m o a b) (f : R m o b c) :
+    R m o a c := by
+  change m o a b = a at e
+  change m o b c = b at f
+  change m o a c = a
+  rw [← e, assoc h, f, e]
 
-theorem swap₁₃ (h : IsLobster m) (a b c : X) : m a b c = m c b a :=
-  (h.1.2.1 a b c).trans (h.1.2.2.1 c a b)
+lemma meetR (h : IsMedian m) (o a b : X) : R m o (m o a b) b := by
+  change m o (m o a b) b = m o a b
+  rw [assoc h, h.1]
 
-theorem self₁₂ (h : IsLobster m) (a b : X) : m a a b = a :=
-  (h.1.2.1 a a b).trans (h.1.1 b a)
+lemma meetL (h : IsMedian m) (o a b : X) : R m o (m o a b) a := by
+  rw [h.2.2.1 o a b]
+  exact meetR h o b a
 
-theorem self₁₃ (h : IsLobster m) (a b : X) : m a b a = a :=
-  (h.1.2.2.1 a b a).trans (self₁₂ h a b)
+lemma lower (h : IsMedian m) {o a b c : X} (e : R m o a b) (f : R m o a c) :
+    R m o a (m o b c) := by
+  change m o a b = a at e
+  change m o a c = a at f
+  change m o a (m o b c) = a
+  rw [← assoc h, e, f]
 
-theorem assoc (h : IsLobster m) (o a b c : X) : m o (m o a b) c = m o a (m o b c) := by
-  rw [swap₁₂ h o (m o a b) c, swap₁₂ h o a b, h.1.2.2.2,
-    swap₁₂ h b o c, swap₁₂ h a o]
+lemma chain (h : IsMedian m) {o a b c : X} (e : R m o a b) (f : R m o b c) :
+    R m a b c := by
+  have ee := flipR h e
+  have ff := flipR h f
+  have ll := meetL h b a c
+  have rr := meetR h b a c
+  have tt := lower h (transR h ll ee) rr
+  have hh : m b o c = b := (h.2.1 b o c).trans ff
+  rw [hh] at tt
+  exact (front h a b c).trans (antiR h tt (botR h b _))
 
-theorem between_symm (h : IsLobster m) {a b c : X} (H : Between m a b c) : Between m c b a :=
-  (swap₁₃ h c b a).trans H
+def D (m : X → X → X → X) (o a b : X) : Prop := m o a b ≠ o
 
-theorem between_trans (h : IsLobster m) {o a b c : X} (H : Between m o a b) (K : Between m o b c) :
-    Between m o a c := by
-  calc
-    m o a c = m o (m o a b) c := congrArg (fun t => m o t c) H.symm
-    _ = a := by rw [assoc h, K, H]
+lemma symD (h : IsMedian m) {o a b : X} (e : D m o a b) : D m o b a := by
+  unfold D at *
+  rwa [h.2.2.1]
 
-theorem median_between (h : IsLobster m) (o a b : X) : Between m o (m o a b) b := by
-  change m o (m o a b) b = _
-  rw [assoc h, h.1.1]
+lemma transD (h : IsLobster m) {o a b c : X}
+    (e : D m o a b) (f : D m o b c) : D m o a c := by
+  have e₁ := meetR h.1 o a b
+  have e₂ := meetL h.1 o b c
+  have hh := h.2 o b (m o a b) (m o b c)
+    ((h.1.2.2.1 o b _).trans e₁) ((h.1.2.2.1 o b _).trans e₂)
+  intro k
+  rcases hh with hh | hh
+  · have t := lower h.1 (meetL h.1 o a b)
+      (transR h.1 hh.symm (meetR h.1 o b c))
+    rw [k] at t
+    exact e (antiR h.1 t (botR h.1 o _))
+  · have t := lower h.1
+      (transR h.1 hh.symm (meetL h.1 o a b)) (meetR h.1 o b c)
+    rw [k] at t
+    exact f (antiR h.1 t (botR h.1 o _))
 
-theorem median_between' (h : IsLobster m) (o a b : X) : Between m o (m o a b) a := by
-  rw [h.1.2.2.1 o a b]
-  exact median_between h o b a
-
-theorem between_compare (h : IsLobster m) {o a b c : X} (H : Between m o a c) (K : Between m o b c) :
-    Between m o a b ∨ Between m o b a := by
-  exact (h.2 o c a b ((h.1.2.2.1 o c a).trans H) ((h.1.2.2.1 o c b).trans K)).imp
-    Eq.symm Eq.symm
-
-theorem between_antisymm (h : IsLobster m) {o a b : X} (H : Between m o a b) (K : Between m o b a) :
-    a = b :=
-  H.symm.trans ((h.1.2.2.1 o a b).trans K)
-
-theorem dir_symm (h : IsLobster m) {o a b : X} (H : Dir m o a b) : Dir m o b a :=
-  fun E => H ((h.1.2.2.1 o a b).trans E)
-
-theorem dir_trans (h : IsLobster m) {o a b c : X} (H : Dir m o a b) (K : Dir m o b c) : Dir m o a c := by
-  have lower : ∀ {u : X}, Between m o u a → Between m o u c → Dir m o u u → Dir m o a c := by
-    intro u U V W E
-    have e : m o u (m o a c) = u := by
-      rw [← assoc h, U, V]
-    rw [E, self₁₃ h] at e
-    exact W ((h.1.1 o u).trans e.symm)
-  rcases between_compare h (median_between h o a b) (median_between' h o b c) with L | L
-  · exact lower (median_between' h o a b) (between_trans h L (median_between h o b c))
-      (fun E => H ((h.1.1 o _).symm.trans E))
-  · exact lower (between_trans h L (median_between' h o a b)) (median_between h o b c)
-      (fun E => K ((h.1.1 o _).symm.trans E))
-
-theorem between_iff_not_dir (h : IsLobster m) {a o b : X} : Between m a o b ↔ ¬ Dir m o a b := by
+lemma between (h : IsMedian m) {o a b : X} :
+    (¬ D m o a b) ↔ R m a o b := by
   classical
-  change m a o b = o ↔ ¬ m o a b ≠ o
-  rw [swap₁₂ h a o b, not_not]
+  simpa only [D, R, not_not, front h o a]
 
-theorem between_extend (h : IsLobster m) {a b c d : X} (H : Between m a b c) (K : Between m b c d)
-    (E : b ≠ c) : Between m a c d := by
-  apply (between_iff_not_dir h).2
-  intro D
-  have D' := dir_of_between (between_symm h H) E
-  exact (between_iff_not_dir h).1 K (dir_trans h D' D)
+lemma dir (h : IsMedian m) {o a b : X} (e : R m o a b) (n : a ≠ o) :
+    D m o a b := by
+  unfold D
+  rwa [(show m o a b = a from e)]
 
-theorem between_chain (h : IsLobster m) {o a b c : X} (H : Between m o a b) (K : Between m o b c) :
-    Between m a b c := by
-  by_cases E : a = b
-  · subst a
-    exact self₁₂ h b c
-  apply (between_iff_not_dir h).2
-  intro D
-  exact (between_iff_not_dir h).1 K
-    (dir_trans h (dir_symm h (dir_of_between (between_symm h H) E)) D)
+lemma uniqueMed (h : IsMedian m) {p a b c : X}
+    (ab : ¬ D m p a b) (ac : ¬ D m p a c) (bc : ¬ D m p b c) :
+    m a b c = p := by
+  have ab' := (between h).mp ab
+  have ac' := (between h).mp ac
+  have bc' := (between h).mp bc
+  have l := lower h ab' ac'
+  have l₁ := chain h l (meetL h a b c)
+  have l₂ := chain h l (meetR h a b c)
+  have t := lower h l₁ l₂
+  have eq : m p b c = p := (front h p b c).trans bc'
+  rw [eq] at t
+  exact antiR h t (botR h p _)
 
-theorem dir_segment (h : IsLobster m) {o a b t : X} (H : Between m a t b) (E : t ≠ o) :
-    Dir m o t a ∨ Dir m o t b := by
+lemma medSides (h : IsMedian m) (a b c : X) :
+    ¬ D m (m a b c) a b ∧ ¬ D m (m a b c) a c ∧ ¬ D m (m a b c) b c := by
+  refine ⟨(between h).mpr (meetL h a b c), (between h).mpr (meetR h a b c), ?_⟩
+  apply (between h).mpr
+  rw [front h a b c]
+  exact meetR h b a c
+
+end LobsterProof
+namespace LobsterProof
+
+abbrev B := BraidGroup ⊤
+
+def idx (k : ℕ) : Gen ⊤ :=
+  ⟨k, ENat.add_lt_top.mpr ⟨ENat.coe_lt_top k, by simp⟩⟩
+
+def gen (k : ℕ) : B := PresentedGroup.of (idx k)
+
+lemma braid_rels_one (w : FreeGroup (Gen ⊤)) (hw : w ∈ braidRels ⊤) :
+    FreeGroup.lift (fun _ : Gen ⊤ => Multiplicative.ofAdd (1 : ℤ)) w = 1 := by
+  obtain ⟨i, j, h | h⟩ := hw
+  all_goals rw [h.2]; simp
+
+def exponent : B →* Multiplicative ℤ := PresentedGroup.toGroup braid_rels_one
+
+lemma gen_sq_ne (k : ℕ) : gen k * gen k ≠ (1 : B) := by
+  intro e
+  have t := congrArg exponent e
+  simp only [map_mul, map_one, gen, exponent, PresentedGroup.toGroup.of] at t
+  change (1 : ℤ) + 1 = 0 at t
+  omega
+
+lemma gen_comm (i j : Gen ⊤) (h : i.val + 2 ≤ j.val) :
+    Commute (PresentedGroup.of i : B) (PresentedGroup.of j) := by
+  have hw : (FreeGroup.of i * FreeGroup.of j *
+      (FreeGroup.of j * FreeGroup.of i)⁻¹) ∈ braidRels ⊤ := ⟨i, j, Or.inr ⟨h, rfl⟩⟩
+  have t := PresentedGroup.one_of_mem hw
+  simp only [map_mul, map_inv] at t
+  exact mul_inv_eq_one.mp t
+
+lemma farComm (x : B) : ∃ n : ℕ, ∀ k ≥ n, Commute (gen k) x := by
+  refine PresentedGroup.induction_on (C := fun x => ∃ n : ℕ, ∀ k ≥ n, Commute (gen k) x) x ?_
+  intro w
+  induction w using FreeGroup.induction_on with
+  | C1 => exact ⟨0, fun k _ => by simp⟩
+  | of i => exact ⟨i.val + 2, fun k hk => (gen_comm i (idx k) hk).symm⟩
+  | inv_of i ih =>
+      obtain ⟨n, hn⟩ := ih
+      exact ⟨n, fun k hk => by simpa only [map_inv] using (hn k hk).inv_right⟩
+  | mul u v hu hv =>
+      obtain ⟨n, hn⟩ := hu
+      obtain ⟨l, hl⟩ := hv
+      exact ⟨max n l, fun k hk => by
+        simpa only [map_mul] using
+          (hn k ((le_max_left n l).trans hk)).mul_right (hl k ((le_max_right n l).trans hk))⟩
+
+end LobsterProof
+namespace LobsterProof
+
+variable {X : Type} {m : X → X → X → X}
+
+lemma extendMed (h : IsLobster m) {o a b x a' b' : X}
+    (na : m o a b ≠ a) (nb : m o a b ≠ b)
+    (xa : ¬ D m o x a) (xb : ¬ D m o x b)
+    (aa : R m o a a') (bb : R m o b b') :
+    m x a' b' = m o a b := by
+  let p := m o a b
+  obtain ⟨oa, ob, ab⟩ := medSides h.1 o a b
+  have da : D m p a a' := dir h.1 (chain h.1 (meetL h.1 o a b) aa) (Ne.symm na)
+  have db : D m p b b' := dir h.1 (chain h.1 (meetR h.1 o a b) bb) (Ne.symm nb)
+  have nx : ¬ D m p x a ∧ ¬ D m p x b := by
+    by_cases ep : p = o
+    · simpa only [ep] using And.intro xa xb
+    · have r : R m a o x := flipR h.1 ((between h.1).mp xa)
+      have d : D m p o x := dir h.1 (chain h.1 (flipR h.1 (meetL h.1 o a b)) r) (fun et => ep et.symm)
+      exact ⟨fun t => oa (transD h d t), fun t => ob (transD h d t)⟩
+  apply uniqueMed h.1
+  · exact fun t => nx.1 (transD h t (symD h.1 da))
+  · exact fun t => nx.2 (transD h t (symD h.1 db))
+  · exact fun t => ab (transD h (transD h da t) (symD h.1 db))
+
+variable {G : Type} [Group G] {f : G → G → G → G}
+
+def Invariant (f : G → G → G → G) : Prop :=
+  ∀ r x y z, r * f x y z = f (r * x) (r * y) (r * z)
+
+lemma shiftRay (h : IsMedian f) (hi : Invariant f) {g x : G}
+    (n : ¬ D f 1 x g⁻¹) : R f 1 g (g * x) := by
   classical
-  apply Classical.byContradiction
-  intro C
-  have P : Between m t o a :=
-    (between_iff_not_dir h).2 (fun D => C (Or.inl D))
-  have Q : Between m t o b :=
-    (between_iff_not_dir h).2 (fun D => C (Or.inr D))
-  exact (between_iff_not_dir h).1 H
-    (dir_trans h (dir_symm h (dir_of_between P (Ne.symm E))) (dir_of_between Q (Ne.symm E)))
+  have e : f 1 x g⁻¹ = 1 := not_not.mp n
+  have t := (hi g 1 x g⁻¹).symm.trans (congrArg (g * ·) e)
+  rw [mul_one, mul_inv_cancel] at t
+  exact (h.2.1 g (g * x) 1).symm.trans t
 
-theorem all_median_pairs (h : IsLobster m) (a b c : X) :
-    Between m a (m a b c) b ∧ Between m a (m a b c) c ∧ Between m b (m a b c) c := by
-  refine ⟨median_between' h a b c, median_between h a b c, ?_⟩
-  rw [swap₁₂ h a b c]
-  exact median_between h b a c
+lemma squareMed (h : IsMedian f) (hi : Invariant f) {g : G}
+    (e : f 1 g⁻¹ g = g) : f 1 (g⁻¹ * g⁻¹) (g * g) = 1 := by
+  have l : R f 1 g g⁻¹ := (h.2.2.1 1 g g⁻¹).trans e
+  have t := (hi g 1 g⁻¹ g).symm.trans (congrArg (g * ·) e)
+  rw [mul_one, mul_inv_cancel] at t
+  have r : R f 1 (g * g) g := ((rev h 1 (g * g) g).trans (h.2.2.1 g (g * g) 1)).trans t
+  have u := (hi g⁻¹ 1 g⁻¹ g).symm.trans (congrArg (g⁻¹ * ·) e)
+  rw [mul_one, inv_mul_cancel] at u
+  have v : f 1 (g⁻¹ * g⁻¹) g⁻¹ = 1 := (rev h 1 (g⁻¹ * g⁻¹) g⁻¹).trans u
+  have w := lower h (meetL h 1 (g⁻¹ * g⁻¹) (g * g))
+    (transR h (meetR h 1 (g⁻¹ * g⁻¹) (g * g)) (transR h r l))
+  rw [v] at w
+  exact antiR h w (botR h 1 _)
 
--- Viewed from any other point, an axis point lies toward one of the two images.
-theorem axis_directions (h : IsLobster m) {f : Equiv.Perm X} (F : Respects m f)
-    (N : ∀ x, f x ≠ x) {o x : X} (H : x ∈ Axis m f) (E : x ≠ o) :
-    Dir m o x (f.symm o) ∨ Dir m o x (f o) := by
+lemma chooseDirection (h : IsLobster f) {a b c u v : G}
+    (ab : ¬ D f 1 a b) (ac : ¬ D f 1 a c) (bc : ¬ D f 1 b c) :
+    (¬ D f 1 a u ∧ ¬ D f 1 a v) ∨ (¬ D f 1 b u ∧ ¬ D f 1 b v) ∨
+      (¬ D f 1 c u ∧ ¬ D f 1 c v) := by
   classical
-  apply Classical.byContradiction
-  intro C
-  have A : ¬ Dir m o x (f.symm o) := fun D => C (Or.inl D)
-  have B : ¬ Dir m o x (f o) := fun D => C (Or.inr D)
-  have P := map_between F ((between_iff_not_dir h).2 A)
-  have Q := map_between (symm_respects F) ((between_iff_not_dir h).2 B)
-  rw [f.apply_symm_apply] at P
-  rw [f.symm_apply_apply] at Q
-  have U := dir_of_between (between_symm h P) (N o)
-  have V := dir_of_between (between_symm h Q)
-    (fun e => N o (by simpa only [f.apply_symm_apply] using (congrArg f e).symm))
-  have U' : Between m x o (f x) := (between_iff_not_dir h).2
-    (fun D => B (dir_trans h D (dir_symm h U)))
-  have V' : Between m x o (f.symm x) := (between_iff_not_dir h).2
-    (fun D => A (dir_trans h D (dir_symm h V)))
-  exact (between_iff_not_dir h).1 H
-    (dir_trans h (dir_symm h (dir_of_between U' E.symm)) (dir_of_between V' E.symm)
-      |> dir_symm h)
+  have aux : ∀ {x y z : G}, ¬ D f 1 x y → D f 1 x z → D f 1 y z → False :=
+    fun n l r => n (transD h l (symD h.1 r))
+  have abu := aux (z := u) ab
+  have abv := aux (z := v) ab
+  have acu := aux (z := u) ac
+  have acv := aux (z := v) ac
+  have bcu := aux (z := u) bc
+  have bcv := aux (z := v) bc
+  tauto
 
-theorem axis_linear (h : IsLobster m) {f : Equiv.Perm X} (F : Respects m f) (N : ∀ x, f x ≠ x)
-    {a b c : X} (A : a ∈ Axis m f) (B : b ∈ Axis m f) (C : c ∈ Axis m f) :
-    m a b c = a ∨ m a b c = b ∨ m a b c = c := by
+lemma fixFromRay (h : IsLobster f) (hi : Invariant f) {g x : G}
+    (na : f 1 g⁻¹ g ≠ g⁻¹) (nb : f 1 g⁻¹ g ≠ g)
+    (xa : ¬ D f 1 x g⁻¹) (xb : ¬ D f 1 x g) (comm : Commute g x) :
+    x = 1 := by
+  have aa : R f 1 g⁻¹ (g⁻¹ * x) := shiftRay h.1 hi (by simpa only [inv_inv] using xb)
+  have bb := shiftRay h.1 hi xa
+  have e := extendMed h na nb xa xb aa bb
+  have t := hi x 1 g⁻¹ g
+  rw [mul_one, ← comm.inv_left.eq, ← comm.eq, e] at t
+  exact mul_right_cancel (t.trans (one_mul _).symm)
+
+lemma normalized (h : IsLobster f) (hi : Invariant f) {g a b c : G}
+    (hg : g * g ≠ 1) (ca : Commute g a) (cb : Commute g b) (cc : Commute g c)
+    (e : f a b c = 1) : a = 1 ∨ b = 1 ∨ c = 1 := by
+  have run : ∀ k : G, Commute k a → Commute k b → Commute k c →
+      f 1 k⁻¹ k ≠ k⁻¹ → f 1 k⁻¹ k ≠ k → a = 1 ∨ b = 1 ∨ c = 1 := by
+    intro k ka kb kc na nb
+    obtain ⟨ab, ac, bc⟩ := medSides h.1 a b c
+    rw [e] at ab ac bc
+    rcases chooseDirection h (u := k⁻¹) (v := k) ab ac bc with ha | hb | hc
+    · exact Or.inl (fixFromRay h hi na nb ha.1 ha.2 ka)
+    · exact Or.inr (Or.inl (fixFromRay h hi na nb hb.1 hb.2 kb))
+    · exact Or.inr (Or.inr (fixFromRay h hi na nb hc.1 hc.2 kc))
+  by_cases na : f 1 g⁻¹ g = g⁻¹
+  · have ee : f 1 (g⁻¹)⁻¹ g⁻¹ = g⁻¹ := by simpa only [inv_inv, h.1.2.2.1 1 g g⁻¹] using na
+    have ss := squareMed h.1 hi ee
+    have ss' : f 1 (g * g)⁻¹ (g * g) = 1 := by
+      simpa only [inv_inv, mul_inv_rev, h.1.2.2.1 1 (g * g) (g⁻¹ * g⁻¹)] using ss
+    apply run (g * g) (ca.mul_left ca) (cb.mul_left cb) (cc.mul_left cc)
+    · rw [ss']
+      intro ee
+      have et := congrArg (fun z : G => z⁻¹) ee
+      exact hg (by simpa [mul_inv_rev] using et.symm)
+    · rw [ss']; exact hg.symm
+  · by_cases nb : f 1 g⁻¹ g = g
+    · have ss : f 1 (g * g)⁻¹ (g * g) = 1 := by
+        simpa only [mul_inv_rev] using squareMed h.1 hi nb
+      apply run (g * g) (ca.mul_left ca) (cb.mul_left cb) (cc.mul_left cc)
+      · rw [ss]
+        intro ee
+        have et := congrArg (fun z : G => z⁻¹) ee
+        exact hg (by simpa [mul_inv_rev] using et.symm)
+      · rw [ss]; exact hg.symm
+    · exact run g ca cb cc na nb
+
+lemma conservativeB {f : B → B → B → B} (h : IsLobster f) (hi : Invariant f)
+    (a b c : B) : f a b c = a ∨ f a b c = b ∨ f a b c = c := by
+  let p := f a b c
+  obtain ⟨i, ha⟩ := farComm (p⁻¹ * a)
+  obtain ⟨j, hb⟩ := farComm (p⁻¹ * b)
+  obtain ⟨k, hc⟩ := farComm (p⁻¹ * c)
+  let l := max (max i j) k
+  have il : i ≤ l := (le_max_left i j).trans (le_max_left (max i j) k)
+  have jl : j ≤ l := (le_max_right i j).trans (le_max_left (max i j) k)
+  have kl : k ≤ l := le_max_right (max i j) k
+  have e : f (p⁻¹ * a) (p⁻¹ * b) (p⁻¹ * c) = 1 := (hi p⁻¹ a b c).symm.trans (inv_mul_cancel p)
+  rcases normalized h hi (gen_sq_ne l) (ha l il) (hb l jl) (hc l kl) e with u | u | u
+  · exact Or.inl (inv_mul_eq_one.mp u)
+  · exact Or.inr (Or.inl (inv_mul_eq_one.mp u))
+  · exact Or.inr (Or.inr (inv_mul_eq_one.mp u))
+
+end LobsterProof
+namespace LobsterProof
+
+variable {X : Type} {m : X → X → X → X}
+
+def LR (m : X → X → X → X) (o a x y : X) : Prop :=
+  (D m o a x → D m o a y ∧ R m o x y) ∧
+    (¬ D m o a x → ¬ D m o a y → R m o y x)
+
+lemma linear (h : IsLobster m) (cons : ∀ x y z, m x y z = x ∨ m x y z = y ∨ m x y z = z)
+    (o a : X) (ha : a ≠ o) : IsLinearMedian m := by
   classical
-  by_contra K
-  push Not at K
-  obtain ⟨P, Q, R⟩ := all_median_pairs h a b c
-  have no_ab := (between_iff_not_dir h).1 P
-  have no_ac := (between_iff_not_dir h).1 Q
-  have no_bc := (between_iff_not_dir h).1 R
-  rcases axis_directions h F N A K.1.symm with U | U <;>
-    rcases axis_directions h F N B K.2.1.symm with V | V <;>
-    rcases axis_directions h F N C K.2.2.symm with W | W
-  all_goals first
-    | exact no_ab (dir_trans h U (dir_symm h V))
-    | exact no_ac (dir_trans h U (dir_symm h W))
-    | exact no_bc (dir_trans h V (dir_symm h W))
-
-theorem axis_overlap (h : IsLobster m) {x a b p q r : X} (PA : Between m x p a) (AB : Between m a p b)
-    (QA : Between m x q a) (RB : Between m x r b) (E : q ≠ p) (E' : r ≠ p)
-    (D : Dir m p q r) : Between m x q p := by
-  rcases between_compare h QA PA with H | H
-  · exact H
-  have V := dir_of_between (between_chain h H QA) E
-  have P := (between_iff_not_dir h).1 (between_symm h PA)
-  have Q := (between_iff_not_dir h).1 AB
-  have W := dir_trans h (dir_symm h D) V
-  rcases dir_segment h RB E' with I | I
-  · exact False.elim (P (dir_trans h (dir_symm h W) I))
-  · exact False.elim (Q (dir_trans h (dir_symm h W) I))
-
--- The median of three consecutive orbit points lies on the axis of the square.
-theorem axis_square_nonempty (h : IsLobster m) {f : Equiv.Perm X} (F : Respects m f)
-    (N : ∀ x, f x ≠ x) (N₂ : ∀ x, f (f x) ≠ x) (x : X) :
-    (Axis m (f.trans f)).Nonempty := by
-  let p := m x (f.symm x) (f x)
-  let q := f.symm p
-  let r := f p
-  have inv := symm_respects F
-  have eq_q : f q = p := f.apply_symm_apply p
-  have eq_r : f.symm r = p := f.symm_apply_apply p
-  have nq : q ≠ p := fun e => N p ((congrArg f e).symm.trans eq_q)
-  have nr : r ≠ p := N p
-  obtain ⟨PA, PB, AB⟩ := all_median_pairs h x (f.symm x) (f x)
-  have QA := map_between inv (between_symm h PB)
-  have RB := map_between F (between_symm h PA)
-  rw [f.symm_apply_apply] at QA
-  rw [f.apply_symm_apply] at RB
-  refine ⟨p, (between_iff_not_dir h).2 ?_⟩
-  intro D
-  change Dir m p (f.symm q) (f r) at D
-  by_cases H : Dir m p q r
-  · have L := axis_overlap h PA AB QA RB nq nr H
-    have R := axis_overlap h PB (between_symm h AB) RB QA nr nq (dir_symm h H)
-    rcases between_compare h L R with K | K
-    · have J := between_symm h (between_chain h K R)
-      have V := map_between inv J
-      have W := map_between F J
-      change Between m q (f.symm r) (f.symm q) at V
-      change Between m r (f r) (f q) at W
-      rw [eq_r] at V
-      rw [eq_q] at W
-      exact (between_iff_not_dir h).1 V
-        (dir_trans h H (dir_trans h (dir_symm h (dir_of_between (between_symm h W) (N₂ p)))
-          (dir_symm h D)))
-    · have J := between_symm h (between_chain h K L)
-      have V := map_between inv J
-      have W := map_between F J
-      change Between m q (f.symm q) (f.symm r) at V
-      change Between m r (f q) (f r) at W
-      rw [eq_r] at V
-      rw [eq_q] at W
-      have N' : f.symm q ≠ p := by
-        intro e
-        have e' := congrArg f (congrArg f e)
-        simp only [q, f.apply_symm_apply] at e'
-        exact N₂ p e'.symm
-      exact (between_iff_not_dir h).1 W
-        (dir_trans h (dir_symm h H) (dir_trans h (dir_symm h (dir_of_between (between_symm h V) N')) D))
-  · have J := (between_iff_not_dir h).2 H
-    have V := map_between inv J
-    have W := map_between F J
-    change Between m (f.symm q) q (f.symm r) at V
-    change Between m (f q) r (f r) at W
-    rw [eq_r] at V
-    rw [eq_q] at W
-    exact H (dir_trans h (dir_of_between (between_symm h V) nq)
-      (dir_trans h D (dir_symm h (dir_of_between W nr))))
-
-theorem no_three_directions (h : IsLobster m) {o a b c : X}
-    (T : m a b c = a ∨ m a b c = b ∨ m a b c = c)
-    (A : a ≠ o) (B : b ≠ o) (C : c ≠ o)
-    (P : ¬ Dir m o a b) (Q : ¬ Dir m o a c) (R : ¬ Dir m o b c) : False := by
-  have exclude : ∀ {u v w : X}, u ≠ o → ¬ Dir m o u v → ¬ Dir m o u w →
-      ¬ Between m v u w := by
-    intro u v w U V W H
-    exact (between_iff_not_dir h).1 H
-      (dir_trans h
-        (dir_symm h (dir_of_between ((between_iff_not_dir h).2 V) U.symm))
-        (dir_of_between ((between_iff_not_dir h).2 W) U.symm))
-  rcases T with T | T | T
-  · exact exclude A P Q ((swap₁₂ h b a c).trans T)
-  · exact exclude B (fun D => P (dir_symm h D)) R T
-  · exact exclude C (fun D => Q (dir_symm h D)) (fun D => R (dir_symm h D))
-      ((h.1.2.2.1 a c b).trans T)
-
--- Orient the line using a root and a direction. The rooted order reverses on that side.
-theorem order_of_median_hits (h : IsLobster m) {Y : Type} [Nonempty Y] (i : Y → X)
-    (inj : Function.Injective i)
-    (T : ∀ a b c, m (i a) (i b) (i c) = i a ∨ m (i a) (i b) (i c) = i b ∨
-      m (i a) (i b) (i c) = i c) :
-    ∃ L : LinearOrder Y, letI := L
-      ∀ a b c : Y, a ≤ b → b ≤ c → Between m (i a) (i b) (i c) := by
-  classical
-  obtain ⟨o⟩ := ‹Nonempty Y›
-  obtain ⟨p, hp⟩ : ∃ p : Y, p = o → ∀ a : Y, a = o := by
-    by_cases E : ∃ p : Y, p ≠ o
-    · obtain ⟨p, hp⟩ := E
-      exact ⟨p, fun e => (hp e).elim⟩
-    · refine ⟨o, fun _ a => ?_⟩
-      by_contra e
-      exact E ⟨a, e⟩
-  let neg (a : Y) := Dir m (i o) (i a) (i p)
-  let rootLE (a b : Y) := Between m (i o) (i a) (i b)
-  let le (a b : Y) :=
-    (neg a ∧ ¬ neg b) ∨ (neg a ∧ neg b ∧ rootLE b a) ∨
-      (¬ neg a ∧ ¬ neg b ∧ rootLE a b)
-  have same_dir_comparable (a b : Y) (D : Dir m (i o) (i a) (i b)) :
-      rootLE a b ∨ rootLE b a := by
-    rcases T o a b with K | K | K
-    · exact (D K).elim
-    · exact Or.inl K
-    · exact Or.inr ((h.1.2.2.1 (i o) (i b) (i a)).trans K)
-  have refl (a : Y) : le a a := by
-    have H : rootLE a a := h.1.1 _ _
-    by_cases A : neg a <;> simp [le, A, H]
-  have trans (a b c : Y) (H : le a b) (K : le b c) : le a c := by
-    by_cases A : neg a <;> by_cases B : neg b <;> by_cases C : neg c <;>
-      simp [le, A, B, C] at H K ⊢
-    · exact between_trans h K H
-    · exact between_trans h H K
-  have antisymm (a b : Y) (H : le a b) (K : le b a) : a = b := by
-    by_cases A : neg a <;> by_cases B : neg b <;> simp [le, A, B] at H K
-    · exact inj (between_antisymm h K H)
-    · exact inj (between_antisymm h H K)
-  have total (a b : Y) : le a b ∨ le b a := by
-    by_cases A : neg a <;> by_cases B : neg b <;> simp [le, A, B]
-    · exact (same_dir_comparable a b (dir_trans h A (dir_symm h B))).symm
-    · by_cases E : a = o
-      · exact Or.inl (E ▸ self₁₂ h (i o) (i b))
-      by_cases F : b = o
-      · exact Or.inr (F ▸ self₁₂ h (i o) (i a))
-      by_cases D : Dir m (i o) (i a) (i b)
-      · exact same_dir_comparable a b D
-      · by_cases P : p = o
-        · exact (E (hp P a)).elim
-        · exact (no_three_directions h (T a b p) (fun e => E (inj e))
-            (fun e => F (inj e)) (fun e => P (inj e)) D A B).elim
-  have opposite (a b : Y) (A : neg a) (B : ¬ neg b) : Between m (i a) (i o) (i b) :=
-    (between_iff_not_dir h).2 (fun D => B (dir_trans h (dir_symm h D) A))
-  let L : LinearOrder Y :=
-    { le := le
-      le_refl := refl
-      le_trans := trans
-      le_antisymm := antisymm
-      le_total := total
+  have cmp : ∀ x y, (D m o a x ↔ D m o a y) → R m o x y ∨ R m o y x := by
+    intro x y e
+    by_cases ex : x = o
+    · subst x
+      exact Or.inl (botR h.1 o y)
+    by_cases ey : y = o
+    · subst y
+      exact Or.inr (botR h.1 o x)
+    rcases cons o x y with t | t | t
+    · have n : ¬ D m o x y := fun w => w t
+      by_cases p : D m o a x
+      · exact False.elim (n (transD h (symD h.1 p) (e.mp p)))
+      · have q : ¬ D m o a y := fun w => p (e.mpr w)
+        have u := uniqueMed h.1 p q n
+        rcases cons a x y with j | j | j
+        · exact False.elim (ha (j.symm.trans u))
+        · exact False.elim (ex (j.symm.trans u))
+        · exact False.elim (ey (j.symm.trans u))
+    · exact Or.inl t
+    · exact Or.inr ((h.1.2.2.1 o y x).trans t)
+  have rf : ∀ x, LR m o a x x := by
+    intro x
+    by_cases px : D m o a x <;> simp [LR, px, reflR h.1]
+  have tr : ∀ x y z, LR m o a x y → LR m o a y z → LR m o a x z := by
+    intro x y z xy yz
+    by_cases px : D m o a x <;> by_cases py : D m o a y <;> by_cases pz : D m o a z <;>
+      simp [LR, px, py, pz] at * <;> first | exact transR h.1 xy yz | exact transR h.1 yz xy
+  have an : ∀ x y, LR m o a x y → LR m o a y x → x = y := by
+    intro x y xy yx
+    by_cases px : D m o a x <;> by_cases py : D m o a y <;>
+      simp [LR, px, py] at * <;> first | exact antiR h.1 xy yx | exact antiR h.1 yx xy
+  have tot : ∀ x y, LR m o a x y ∨ LR m o a y x := by
+    intro x y
+    by_cases px : D m o a x <;> by_cases py : D m o a y <;> simp [LR, px, py]
+    · exact cmp x y (by simp [px, py])
+    · exact cmp y x (by simp [px, py])
+  have sorted : ∀ x y z, LR m o a x y → LR m o a y z → m x y z = y := by
+    intro x y z xy yz
+    have sep : ∀ u v, ¬ D m o a u → D m o a v → R m u o v :=
+      fun u v nu pv => (between h.1).mp (fun d => nu (transD h pv (symD h.1 d)))
+    by_cases px : D m o a x <;> by_cases py : D m o a y <;> by_cases pz : D m o a z <;>
+      simp [LR, px, py, pz] at xy yz
+    · exact chain h.1 xy yz
+    · exact flipR h.1 (transR h.1 (flipR h.1 yz) (flipR h.1 (sep x z px pz)))
+    · exact transR h.1 (flipR h.1 xy) (sep x z px pz)
+    · exact flipR h.1 (chain h.1 yz xy)
+  let L : LinearOrder X :=
+    { le := LR m o a
+      le_refl := rf
+      le_trans := fun _ _ _ => tr _ _ _
+      le_antisymm := fun _ _ => an _ _
+      le_total := tot
       toDecidableLE := Classical.decRel _ }
   refine ⟨L, ?_⟩
-  intro a b c H K
-  change le a b at H
-  change le b c at K
-  by_cases A : neg a <;> by_cases B : neg b <;> by_cases C : neg c <;>
-    simp [le, A, B, C] at H K
-  · exact between_symm h (between_chain h K H)
-  · exact between_symm h (between_extend h (between_symm h (opposite b c B C)) H
-      (fun e => B (e ▸ self₁₂ h (i o) (i p))))
-  · by_cases E : b = o
-    · subst b
-      exact opposite a c A C
-    · exact between_extend h (opposite a b A B) K (fun e => E (inj e.symm))
-  · exact between_chain h H K
-
-theorem six_orders {Y : Type} [LinearOrder Y] (a b c : Y) :
-    (a ≤ b ∧ b ≤ c) ∨ (a ≤ c ∧ c ≤ b) ∨ (b ≤ a ∧ a ≤ c) ∨
-    (b ≤ c ∧ c ≤ a) ∨ (c ≤ a ∧ a ≤ b) ∨ (c ≤ b ∧ b ≤ a) := by
-  rcases le_total a b with A | A <;> rcases le_total a c with B | B <;>
-    rcases le_total b c with C | C
-  all_goals tauto
-
-theorem ordered_median (h : IsLobster m) {Y : Type} [LinearOrder Y] (i : Y → X)
-    (O : ∀ a b c : Y, a ≤ b → b ≤ c → Between m (i a) (i b) (i c)) (a b c : Y) :
-    m (i a) (i b) (i c) = i (max (max (min a b) (min a c)) (min b c)) := by
-  have S (x y z : Y) (P : x ≤ y) (Q : y ≤ z) :
-      max (max (min x y) (min x z)) (min y z) = y := by
-    rw [min_eq_left P, min_eq_left (le_trans P Q), min_eq_left Q, max_self, max_eq_right P]
-  have swap (x y z : Y) :
-      max (max (min x y) (min x z)) (min y z) =
-        max (max (min y x) (min y z)) (min x z) := by ac_rfl
-  have rev (x y z : Y) :
-      max (max (min x y) (min x z)) (min y z) =
-        max (max (min z y) (min z x)) (min y x) := by ac_rfl
-  obtain ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ :=
-    six_orders a b c
-  · rw [S a b c P Q]
-    exact O a b c P Q
-  · have E : max (max (min a b) (min a c)) (min b c) =
-        max (max (min a c) (min a b)) (min c b) := by ac_rfl
-    rw [E, S a c b P Q]
-    exact (h.1.2.2.1 _ _ _).trans (O a c b P Q)
-  · rw [swap, S b a c P Q]
-    exact (swap₁₂ h _ _ _).trans (O b a c P Q)
-  · have E : max (max (min a b) (min a c)) (min b c) =
-        max (max (min b c) (min b a)) (min c a) := by ac_rfl
-    rw [E, S b c a P Q]
-    exact (h.1.2.1 _ _ _).symm.trans (O b c a P Q)
-  · have E : max (max (min a b) (min a c)) (min b c) =
-        max (max (min c a) (min c b)) (min a b) := by ac_rfl
-    rw [E, S c a b P Q]
-    exact (h.1.2.1 _ _ _).trans (O c a b P Q)
-  · rw [rev, S c b a P Q]
-    exact (swap₁₃ h _ _ _).trans (O c b a P Q)
-
-abbrev OrdBetween {Y : Type} [LE Y] (a b c : Y) : Prop :=
-  (a ≤ b ∧ b ≤ c) ∨ (c ≤ b ∧ b ≤ a)
-
-theorem ordered_between_iff (h : IsLobster m) {Y : Type} [LinearOrder Y] (i : Y → X)
-    (inj : Function.Injective i)
-    (O : ∀ a b c : Y, a ≤ b → b ≤ c → Between m (i a) (i b) (i c)) (a b c : Y) :
-    Between m (i a) (i b) (i c) ↔ OrdBetween a b c := by
-  constructor
-  · intro H
-    obtain ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ | ⟨P, Q⟩ :=
-      six_orders a b c
-    · exact Or.inl ⟨P, Q⟩
-    · have E := inj (H.symm.trans ((h.1.2.2.1 _ _ _).trans (O a c b P Q)))
-      exact Or.inl ⟨by simpa only [E] using P, E.le⟩
-    · have E := inj (H.symm.trans ((swap₁₂ h _ _ _).trans (O b a c P Q)))
-      exact Or.inl ⟨E.ge, by simpa only [E] using Q⟩
-    · have E := inj (H.symm.trans ((h.1.2.1 (i b) (i c) (i a)).symm.trans (O b c a P Q)))
-      exact Or.inr ⟨E.ge, by simpa only [E] using Q⟩
-    · have E := inj (H.symm.trans ((h.1.2.1 _ _ _).trans (O c a b P Q)))
-      exact Or.inr ⟨by simpa only [E] using P, E.le⟩
-    · exact Or.inr ⟨P, Q⟩
-  · rintro (⟨P, Q⟩ | ⟨P, Q⟩)
-    · exact O a b c P Q
-    · exact between_symm h (O c b a P Q)
-
--- Follow the middle point of each of the three overlapping triples in five orbit points.
-set_option maxHeartbeats 1500000 in
-theorem square_preserves_order_direction {Y : Type} [LinearOrder Y] (q : Equiv.Perm Y)
-    (F : ∀ {a b c : Y}, OrdBetween a b c → OrdBetween (q a) (q b) (q c))
-    (N : ∀ y, q y ≠ y) (x : Y) :
-    OrdBetween (q.symm (q.symm x)) x (q (q x)) := by
-  let a := q.symm (q.symm x)
-  let b := q.symm x
-  let d := q x
-  let e := q (q x)
-  change OrdBetween a x e
-  have ab : q a = b := q.apply_symm_apply _
-  have bx : q b = x := q.apply_symm_apply _
-  have na : a ≠ b := fun H => N a (ab.trans H.symm)
-  have nb : b ≠ x := fun H => N b (bx.trans H.symm)
-  have nx : x ≠ d := (N x).symm
-  have nd : d ≠ e := (N d).symm
-  have cases : OrdBetween a b x ∨ OrdBetween b a x ∨ OrdBetween a x b := by
-    have H := six_orders a b x
-    unfold OrdBetween
-    tauto
-  rcases cases with A | A | A
-  · have B : OrdBetween b x d := by simpa only [ab, bx] using F A
-    have C : OrdBetween x d e := by simpa only [bx] using F B
-    rcases A with ⟨A₁, A₂⟩ | ⟨A₁, A₂⟩ <;>
-      rcases B with ⟨B₁, B₂⟩ | ⟨B₁, B₂⟩ <;>
-      rcases C with ⟨C₁, C₂⟩ | ⟨C₁, C₂⟩
-    all_goals first
-      | apply Or.inl
-        constructor <;> order
-      | apply Or.inr
-        constructor <;> order
-      | exfalso
-        order
-  · have B : OrdBetween x b d := by simpa only [ab, bx] using F A
-    have C : OrdBetween d x e := by simpa only [bx] using F B
-    rcases A with ⟨A₁, A₂⟩ | ⟨A₁, A₂⟩ <;>
-      rcases B with ⟨B₁, B₂⟩ | ⟨B₁, B₂⟩ <;>
-      rcases C with ⟨C₁, C₂⟩ | ⟨C₁, C₂⟩
-    all_goals first
-      | apply Or.inl
-        constructor <;> order
-      | apply Or.inr
-        constructor <;> order
-      | exfalso
-        order
-  · have B : OrdBetween b d x := by simpa only [ab, bx] using F A
-    have C : OrdBetween x e d := by simpa only [bx] using F B
-    rcases A with ⟨A₁, A₂⟩ | ⟨A₁, A₂⟩ <;>
-      rcases B with ⟨B₁, B₂⟩ | ⟨B₁, B₂⟩ <;>
-      rcases C with ⟨C₁, C₂⟩ | ⟨C₁, C₂⟩
-    all_goals first
-      | apply Or.inl
-        constructor <;> order
-      | apply Or.inr
-        constructor <;> order
-      | exfalso
-        order
-
-theorem subset_axis_square (h : IsLobster m) {S : Set X} {f : Equiv.Perm X}
-    (T : ∀ a b c : S, m a b c = (a : X) ∨ m a b c = (b : X) ∨ m a b c = (c : X))
-    (F : Respects m f) (N : ∀ x, f x ≠ x)
-    (C : ∀ {x}, x ∈ S → f x ∈ S) (D : ∀ {x}, x ∈ S → f.symm x ∈ S) :
-    S ⊆ Axis m (f.trans f) := by
-  intro x H
-  letI : Nonempty S := ⟨⟨x, H⟩⟩
-  obtain ⟨L, O⟩ := order_of_median_hits h Subtype.val Subtype.val_injective T
   letI := L
-  let q : Equiv.Perm S :=
-    { toFun := fun y => ⟨f y, C y.property⟩
-      invFun := fun y => ⟨f.symm y, D y.property⟩
-      left_inv := fun y => Subtype.ext (f.symm_apply_apply y)
-      right_inv := fun y => Subtype.ext (f.apply_symm_apply y) }
-  have equiv := ordered_between_iff h Subtype.val Subtype.val_injective O
-  have H' := square_preserves_order_direction q (fun {a b c} K =>
-    (equiv (q a) (q b) (q c)).1 (map_between F ((equiv a b c).2 K)))
-    (fun y e => N y (congrArg Subtype.val e)) ⟨x, H⟩
-  exact (equiv _ _ _).2 H'
+  have s (x y z : X) (xy : x ≤ y) (yz : y ≤ z) : m x y z = y :=
+    sorted x y z xy yz
+  intro x y z
+  rcases le_total x y with xy | yx
+  · rcases le_total y z with yz | zy
+    · simp [min_eq_left xy, min_eq_left (xy.trans yz), min_eq_left yz, max_eq_right xy, s x y z xy yz]
+    · rcases le_total x z with xz | zx
+      · simp [min_eq_left xy, min_eq_left xz, min_eq_right zy, max_eq_right xz,
+          h.1.2.2.1 x y z, s x z y xz zy]
+      · simp [min_eq_left xy, min_eq_right zx, min_eq_right zy, max_eq_left zx,
+          h.1.2.1 x y z, s z x y zx xy]
+  · rcases le_total x z with xz | zx
+    · simp [min_eq_right yx, min_eq_left xz, min_eq_left (yx.trans xz), max_eq_right yx, max_eq_left yx,
+        front h.1 x y z, s y x z yx xz]
+    · rcases le_total y z with yz | zy
+      · simp [min_eq_right yx, min_eq_right zx, min_eq_left yz, max_eq_right yz, max_eq_left yz,
+          (h.1.2.1 x y z).trans (h.1.2.1 z x y), s y z x yz zx]
+      · simp [min_eq_right yx, min_eq_right zx, min_eq_right zy, max_eq_left zy,
+          rev h.1 x y z, s z y x zy yx]
 
-theorem square_respects {f : Equiv.Perm X} (F : Respects m f) : Respects m (f.trans f) := by
-  intro a b c
-  change f (f (m a b c)) = _
-  rw [F, F]
-  rfl
-
--- Each automorphism preserves the axis of the other square, so the two axes contain each other.
-theorem square_axes_equal (h : IsLobster m) {f g : Equiv.Perm X} (F : Respects m f) (G : Respects m g)
-    (N : ∀ x, f x ≠ x) (M : ∀ x, g x ≠ x)
-    (N₂ : ∀ x, f (f x) ≠ x) (M₂ : ∀ x, g (g x) ≠ x)
-    (C : ∀ x, f (g x) = g (f x)) :
-    Axis m (f.trans f) = Axis m (g.trans g) := by
-  have subset : ∀ {u v : Equiv.Perm X}, Respects m u → Respects m v →
-      (∀ x, v x ≠ x) → (∀ x, u (u x) ≠ x) →
-      (∀ x, v (u x) = u (v x)) → Axis m (u.trans u) ⊆ Axis m (v.trans v) := by
-    intro u v U V NV NU K
-    have K₂ (x : X) : v ((u.trans u) x) = (u.trans u) (v x) := by
-      change v (u (u x)) = u (u (v x))
-      rw [K, K]
-    exact subset_axis_square h
-      (fun a b c => axis_linear h (square_respects U) NU a.property b.property c.property)
-      V NV (fun H => axis_image V K₂ H)
-      (fun H => axis_image (symm_respects V) (symm_comm K₂) H)
-  exact Set.Subset.antisymm (subset F G M N₂ (fun x => (C x).symm)) (subset G F N M₂ C)
-
-abbrev Braids := BraidGroup ⊤
-abbrev Index := Gen ⊤
-
-def braidIndex (n : ℕ) : Index :=
-  ⟨n, by simpa only [ENat.natCast_add, Nat.cast_one] using ENat.natCast_lt_top (n + 1)⟩
-
-abbrev braidGen (i : Index) : Braids := PresentedGroup.of (rels := braidRels ⊤) i
-
-theorem braidGen_comm {i j : Index} (D : i.val + 2 ≤ j.val) :
-    braidGen i * braidGen j = braidGen j * braidGen i := by
-  let w := FreeGroup.of i * FreeGroup.of j * (FreeGroup.of j * FreeGroup.of i)⁻¹
-  have H := PresentedGroup.one_of_mem (rels := braidRels ⊤) (x := w)
-    ⟨i, j, Or.inr ⟨D, rfl⟩⟩
-  dsimp only [w] at H
-  simp only [map_mul, map_inv] at H
-  exact mul_inv_eq_one.mp H
-
-theorem braidGen_nontrivial (i : Index) :
-    braidGen i ≠ 1 ∧ braidGen i * braidGen i ≠ 1 := by
-  let f : Index → Multiplicative ℤ := fun _ => Multiplicative.ofAdd 1
-  let charge : Braids →* Multiplicative ℤ := PresentedGroup.toGroup (f := f) (by
-    intro w W
-    obtain ⟨j, k, ⟨_, rfl⟩ | ⟨_, rfl⟩⟩ := W <;>
-      simp only [map_mul, map_inv, FreeGroup.lift_apply_of, f, mul_inv_cancel])
-  have H : charge (braidGen i) = Multiplicative.ofAdd 1 :=
-    FreeGroup.lift_apply_of
-  constructor
-  · intro E
-    have K := congrArg (fun g : Braids => Multiplicative.toAdd (charge g)) E
-    change Multiplicative.toAdd (charge (braidGen i)) =
-      Multiplicative.toAdd (charge 1) at K
-    rw [H, map_one charge] at K
-    exact (by decide : (1 : ℤ) ≠ 0) K
-  · intro E
-    have K := congrArg (fun g : Braids => Multiplicative.toAdd (charge g)) E
-    change Multiplicative.toAdd (charge (braidGen i * braidGen i)) =
-      Multiplicative.toAdd (charge 1) at K
-    rw [map_mul charge, H, map_one charge] at K
-    exact (by decide : (2 : ℤ) ≠ 0) K
-
-theorem braid_lobster_linear {m : Braids → Braids → Braids → Braids} (h : IsLobster m)
-    (inv : ∀ r x y z : Braids, r * m x y z = m (r * x) (r * y) (r * z)) :
-    IsLinearMedian m := by
-  let P (i : Index) : Equiv.Perm Braids := Equiv.mulLeft (braidGen i)
-  let A (i : Index) := Axis m ((P i).trans (P i))
-  have respects (i : Index) : Respects m (P i) := inv (braidGen i)
-  have no_fix (i : Index) (x : Braids) : P i x ≠ x :=
-    fun E => (braidGen_nontrivial i).1 (mul_eq_right.mp E)
-  have no_fix_square (i : Index) (x : Braids) : P i (P i x) ≠ x := by
-    intro E
-    change braidGen i * (braidGen i * x) = x at E
-    rw [← mul_assoc] at E
-    exact (braidGen_nontrivial i).2 (mul_eq_right.mp E)
-  have distant {i j : Index} (D : i.val + 2 ≤ j.val) : A i = A j := by
-    apply square_axes_equal h (respects i) (respects j) (no_fix i) (no_fix j)
-      (no_fix_square i) (no_fix_square j)
-    intro x
-    change braidGen i * (braidGen j * x) = braidGen j * (braidGen i * x)
-    rw [← mul_assoc, ← mul_assoc, braidGen_comm D]
-  -- Any two generators commute with a common distant generator.
-  have equal_axes (i j : Index) : A i = A j := by
-    let k := braidIndex (max i.val j.val + 2)
-    have I : i.val + 2 ≤ k.val := Nat.add_le_add_right (le_max_left _ _) 2
-    have J : j.val + 2 ≤ k.val := Nat.add_le_add_right (le_max_right _ _) 2
-    exact (distant I).trans (distant J).symm
-  let base := braidIndex 0
-  let S := A base
-  have preserve (i : Index) {x : Braids} (H : x ∈ S) : P i x ∈ S := by
-    have E : S = A i := equal_axes base i
-    rw [E] at H ⊢
-    exact axis_image (g := (P i).trans (P i)) (respects i) (fun _ => rfl) H
-  have preserve_inv (i : Index) {x : Braids} (H : x ∈ S) : (P i).symm x ∈ S := by
-    have E : S = A i := equal_axes base i
-    rw [E] at H ⊢
-    have C : ∀ y, P i ((P i).trans (P i) y) = (P i).trans (P i) (P i y) := fun _ => rfl
-    exact axis_image (symm_respects (respects i)) (symm_comm C) H
-  obtain ⟨x, hx⟩ : S.Nonempty :=
-    axis_square_nonempty h (respects base) (no_fix base) (no_fix_square base) 1
-  have preserve_all (g : Braids) : ∀ y ∈ S, g * y ∈ S := by
-    refine PresentedGroup.induction_on (C := fun g => ∀ y ∈ S, g * y ∈ S) g ?_
-    intro z
-    refine FreeGroup.induction_on (C := fun z => ∀ y ∈ S,
-      PresentedGroup.mk (braidRels ⊤) z * y ∈ S) z ?_ ?_ ?_ ?_
-    · intro y H
-      simpa only [map_one, one_mul] using H
-    · intro i y H
-      exact preserve i H
-    · intro i _ y H
-      simp only [map_inv]
-      exact preserve_inv i H
-    · intro u v U V y H
-      simpa only [map_mul, mul_assoc] using U _ (V _ H)
-  have full (y : Braids) : y ∈ S := by
-    simpa only [mul_assoc, inv_mul_cancel, mul_one] using preserve_all (y * x⁻¹) x hx
-  obtain ⟨L, O⟩ := order_of_median_hits h id Function.injective_id
-    (fun a b c => axis_linear h (square_respects (respects base)) (no_fix_square base)
-      (full a) (full b) (full c))
-  exact ⟨L, fun a b c => ordered_median (Y := Braids) h id O a b c⟩
-
-end BraidedLobsters
+end LobsterProof
 
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_327635.main) := by
   rintro ⟨m, hm, hn, hi⟩
-  exact hn (BraidedLobsters.braid_lobster_linear hm hi)
+  apply hn
+  exact LobsterProof.linear hm (LobsterProof.conservativeB hm hi) 1 (LobsterProof.gen 0)
+    (fun e => LobsterProof.gen_sq_ne 0 (by rw [e, one_mul]))

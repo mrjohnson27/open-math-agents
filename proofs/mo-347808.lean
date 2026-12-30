@@ -103,156 +103,73 @@ theorem OMA.feas347808 (m : ℕ) :
   have h2 := abs_sub_comm (p.1 : ℝ) ((p.2 : ℝ) ^ m)
   linarith
 
-theorem OMA.payVal347808 (m : ℕ) :
-    payoff OMA.mu347808 OMA.nu347808 (OMA.ff347808 m) 0 (OMA.hh347808 m)
-      = 1 / 2 - (1 / ((m : ℝ) + 1)) / 2 := by
-  rw [OMA.pay347808]
-  have e1 : ∫ t in Set.Icc (0 : ℝ) 1,
-      OMA.ff347808 m (0, Set.projIcc (0 : ℝ) 1 zero_le_one t) = -(1 / ((m : ℝ) + 1)) := by
-    have h1 : ∫ t in Set.Icc (0 : ℝ) 1, OMA.ff347808 m (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-        = ∫ t in Set.Icc (0 : ℝ) 1, -t ^ m := by
-      refine setIntegral_congr_fun measurableSet_Icc (fun t ht => ?_)
-      show -|((0 : unitInterval) : ℝ) - ((Set.projIcc (0 : ℝ) 1 zero_le_one t : unitInterval) : ℝ) ^ m|
-        = -t ^ m
-      rw [Set.projIcc_of_mem zero_le_one ht]
-      have h0 : (0 : ℝ) ≤ t ^ m := pow_nonneg ht.1 m
-      simp [abs_of_nonneg h0]
-    rw [h1, integral_Icc_eq_integral_Ioc, ← intervalIntegral.integral_of_le zero_le_one]
-    simp [integral_pow]
-  have e2 : ∫ t in Set.Icc (0 : ℝ) 1,
-      (OMA.hh347808 m (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + OMA.hh347808 m (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2 = 1 / 2 := by
-    have h1 : ∫ t in Set.Icc (0 : ℝ) 1,
-        (OMA.hh347808 m (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-          + OMA.hh347808 m (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2
-        = ∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 : ℝ) := by
-      refine setIntegral_congr_fun measurableSet_Icc (fun t ht => ?_)
-      show (|((Set.projIcc (0 : ℝ) 1 zero_le_one t : unitInterval) : ℝ) ^ m
-          - ((0 : unitInterval) : ℝ)|
-        + |((Set.projIcc (0 : ℝ) 1 zero_le_one t : unitInterval) : ℝ) ^ m
-          - ((1 : unitInterval) : ℝ)|) / 2 = 1 / 2
-      rw [Set.projIcc_of_mem zero_le_one ht]
-      have h0 : (0 : ℝ) ≤ t ^ m := pow_nonneg ht.1 m
-      have h1 : t ^ m ≤ 1 := pow_le_one₀ ht.1 ht.2
-      have h2 : |t ^ m - 1| = 1 - t ^ m := by rw [abs_sub_comm, abs_of_nonneg (by linarith)]
-      show (|t ^ m - ((0 : unitInterval) : ℝ)| + |t ^ m - ((1 : unitInterval) : ℝ)|) / 2 = 1 / 2
-      have z0 : ((0 : unitInterval) : ℝ) = 0 := rfl
-      have z1 : ((1 : unitInterval) : ℝ) = 1 := rfl
-      rw [z0, z1, sub_zero, abs_of_nonneg h0, h2]
-      ring
-    rw [h1]
-    simp
-  have e3 : OMA.ff347808 m (1, 1) = 0 := by
-    show -|((1 : unitInterval) : ℝ) - ((1 : unitInterval) : ℝ) ^ m| = 0
-    simp
-  have e4 : OMA.hh347808 m (1, 0) = 1 := by
-    show |((1 : unitInterval) : ℝ) ^ m - ((0 : unitInterval) : ℝ)| = 1
-    simp
-  have e5 : OMA.hh347808 m (1, 1) = 0 := by
-    show |((1 : unitInterval) : ℝ) ^ m - ((1 : unitInterval) : ℝ)| = 0
-    simp
-  rw [e1, e2, e3, e4, e5]
-  simp
-  ring
-
+-- Average the atom and the horizontal segment before integrating. A continuous
+-- maximizer would saturate the pointwise bound even at the shared endpoint.
+open OMA
+set_option maxHeartbeats 1800000 in
 theorem OMA.solution : type_of% @OMA.S_mo_347808.main := by
   intro hall
-  have hmu := OMA.muProb347808
-  have hnu := OMA.nuProb347808
-  obtain ⟨f, g, h, hfeas, hmax⟩ :=
-    hall unitInterval isCompact_Icc OMA.cc347808 OMA.mu347808 OMA.nu347808
-  have z0 : ((0 : unitInterval) : ℝ) = 0 := rfl
-  have z1 : ((1 : unitInterval) : ℝ) = 1 := rfl
-  have c1 : f (0, 1) + g (0, 0) + h (1, 0) ≤ 0 := by
-    have h1 : f (0, 1) + g (0, 0) + h (1, 0)
-        ≤ |((0 : unitInterval) : ℝ) - ((0 : unitInterval) : ℝ)| := hfeas (0, 1) (0, 0)
-    simpa using h1
-  have c3 : f (1, 1) + g (0, 0) + h (1, 0) ≤ 1 := by
-    have h1 : f (1, 1) + g (0, 0) + h (1, 0)
-        ≤ |((1 : unitInterval) : ℝ) - ((0 : unitInterval) : ℝ)| := hfeas (1, 1) (0, 0)
-    simpa [z0, z1] using h1
-  have c4 : f (1, 1) + g (1, 0) + h (1, 1) ≤ 0 := by
-    have h1 : f (1, 1) + g (1, 0) + h (1, 1)
-        ≤ |((1 : unitInterval) : ℝ) - ((1 : unitInterval) : ℝ)| := hfeas (1, 1) (1, 0)
-    simpa using h1
-  have ha : Continuous (fun t : ℝ => f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)) :=
-    f.continuous.comp (continuous_const.prodMk continuous_projIcc)
-  have hb : Continuous (fun t : ℝ => (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-      + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2) :=
-    ((h.continuous.comp (continuous_projIcc.prodMk continuous_const)).add
-      (h.continuous.comp (continuous_projIcc.prodMk continuous_const))).div_const 2
-  have hpt : ∀ t : ℝ, 0 ≤ 1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2 := by
-    intro t
-    have h1 : f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t) + g (0, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        ≤ |((0 : unitInterval) : ℝ) - ((0 : unitInterval) : ℝ)| := hfeas (0, _) (0, 0)
-    have h2 : f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t) + g (1, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)
-        ≤ |((0 : unitInterval) : ℝ) - ((1 : unitInterval) : ℝ)| := hfeas (0, _) (1, 0)
-    rw [sub_self, abs_zero] at h1
-    rw [z0, z1, zero_sub, abs_neg, abs_one] at h2
-    linarith
-  have iA := ha.integrableOn_Icc (a := (0 : ℝ)) (b := 1) (μ := volume)
-  have iB := hb.integrableOn_Icc (a := (0 : ℝ)) (b := 1) (μ := volume)
-  have iC := (continuous_const (y := 1 / 2 - (g (0, 0) + g (1, 0)) / 2)).integrableOn_Icc
-    (a := (0 : ℝ)) (b := 1) (μ := volume)
-  have iCA : IntegrableOn (fun t : ℝ => 1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)) (Set.Icc 0 1) volume := iC.sub iA
-  have iJ : IntegrableOn (fun t : ℝ => 1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2) (Set.Icc 0 1) volume := iCA.sub iB
-  have hJ : ∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2)
-      = 1 / 2 - (g (0, 0) + g (1, 0)) / 2
-        - (∫ t in Set.Icc (0 : ℝ) 1, f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t))
-        - ∫ t in Set.Icc (0 : ℝ) 1, (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-            + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2 := by
-    rw [integral_sub iCA iB, integral_sub iC iA]
-    simp
-  have hJ0 : 0 ≤ ∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2) :=
-    setIntegral_nonneg measurableSet_Icc (fun t _ => hpt t)
-  have hP := OMA.pay347808 f g h
-  have hbound : ∀ m : ℕ, (∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2))
-      + (1 / 2 - f (1, 1) - (g (0, 0) + g (1, 0)) / 2 - (h (1, 0) + h (1, 1)) / 2)
-      ≤ 1 / ((m : ℝ) + 1) := by
-    intro m
-    have h1 := hmax (OMA.ff347808 m) 0 (OMA.hh347808 m) (OMA.feas347808 m)
-    rw [OMA.payVal347808 m, hP] at h1
-    rw [hJ]
-    linarith
-  have hzero : (∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 - (g (0, 0) + g (1, 0)) / 2
-      - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-      - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-        + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2)) = 0
-      ∧ 1 / 2 - f (1, 1) - (g (0, 0) + g (1, 0)) / 2 - (h (1, 0) + h (1, 1)) / 2 = 0 := by
-    by_contra hne
-    have hpos : 0 < (∫ t in Set.Icc (0 : ℝ) 1, (1 / 2 - (g (0, 0) + g (1, 0)) / 2
-        - f (0, Set.projIcc (0 : ℝ) 1 zero_le_one t)
-        - (h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 0)
-          + h (Set.projIcc (0 : ℝ) 1 zero_le_one t, 1)) / 2))
-        + (1 / 2 - f (1, 1) - (g (0, 0) + g (1, 0)) / 2 - (h (1, 0) + h (1, 1)) / 2) := by
-      by_contra hle
-      apply hne
-      constructor <;> linarith
-    obtain ⟨m, hm⟩ := exists_nat_one_div_lt hpos
-    linarith [hbound m]
-  have hae := (setIntegral_eq_zero_iff_of_nonneg_ae
-    ((ae_restrict_iff' measurableSet_Icc).mpr (ae_of_all _ fun t _ => hpt t)) iJ).mp hzero.1
-  have hEq := Measure.eqOn_Icc_of_ae_eq volume (zero_ne_one' ℝ) hae
-    ((continuous_const.sub ha).sub hb).continuousOn continuousOn_const
-  have hat1 := hEq (Set.right_mem_Icc.mpr zero_le_one)
-  have hp1 : Set.projIcc (0 : ℝ) 1 zero_le_one 1 = (1 : unitInterval) := Set.projIcc_right _
-  simp only [hp1, Pi.zero_apply] at hat1
-  linarith [hzero.2]
+  have := muProb347808
+  have := nuProb347808
+  obtain ⟨f, g, h, hc, hm⟩ :=
+    hall unitInterval isCompact_Icc cc347808 mu347808 nu347808
+  let u := Set.projIcc (0 : ℝ) 1 zero_le_one
+  have hu : Continuous u := continuous_projIcc
+  let R (f g h : C(unitInterval × unitInterval, ℝ)) (t : ℝ) :=
+    (f (1,1) + g (0,0) + g (1,0) + (h (1,0)+h (1,1))/2 +
+       f (0,u t) + (h (u t,0)+h (u t,1))/2)/2
+  have pay (f g h : C(unitInterval × unitInterval, ℝ)) :
+      payoff mu347808 nu347808 f g h = ∫ t in (0:ℝ)..1, R f g h t := by
+    rw [pay347808, intervalIntegral.integral_of_le zero_le_one, ← integral_Icc_eq_integral_Ioc]
+    have a : Continuous (fun t => f (0,u t)) := by fun_prop
+    have b : Continuous (fun t => (h (u t,0)+h (u t,1))/2) := by fun_prop
+    have ia := a.integrableOn_Icc (a := (0:ℝ)) (b := 1) (μ := volume)
+    have ib := b.integrableOn_Icc (a := (0:ℝ)) (b := 1) (μ := volume)
+    unfold R
+    conv_rhs => rw [integral_div]
+    have ic : IntegrableOn (fun t => f (1,1) + g (0,0) + g (1,0) +
+        (h (1,0)+h (1,1))/2 + f (0,u t)) (Set.Icc 0 1) volume :=
+      (integrable_const _).add ia
+    rw [integral_add ic ib,
+      integral_add (integrable_const _) ia, setIntegral_const]
+    simp [u]
+    ring
+  have h0 (t : unitInterval) := hc (0,t) (0,0)
+  have h1 (t : unitInterval) := hc (0,t) (1,0)
+  have h2 := hc (1,1) (0,0)
+  have h3 := hc (1,1) (1,0)
+  simp [cc347808] at h2 h3
+  have ht : (∫ t in (0:ℝ)..1, R f g h t) < ∫ _ in (0:ℝ)..1, (1/2:ℝ) := by
+    apply intervalIntegral.integral_lt_integral_of_continuousOn_of_le_of_exists_lt
+      zero_lt_one (by unfold R; fun_prop) continuousOn_const
+    · intro t _
+      unfold R
+      have a := h0 (u t)
+      have b := h1 (u t)
+      simp [cc347808] at a b
+      linarith
+    · refine ⟨1, Set.right_mem_Icc.mpr zero_le_one, ?_⟩
+      have e : u 1 = 1 := Set.projIcc_right _
+      simp only [R,e]
+      have a := h0 1
+      simp [cc347808] at a
+      linarith
+  simp at ht
+  obtain ⟨m, hsmall⟩ := exists_nat_one_div_lt (sub_pos.mpr ht)
+  have hmax := hm _ _ _ (feas347808 m)
+  rw [pay,pay] at hmax
+  have eq : (∫ t in (0:ℝ)..1, R (ff347808 m) 0 (hh347808 m) t) =
+      ∫ t in (0:ℝ)..1, (1 - t^m)/2 := by
+    apply intervalIntegral.integral_congr
+    rw [Set.uIcc_of_le zero_le_one]
+    intro t ht
+    have hu' : u t = ⟨t,ht⟩ := Set.projIcc_of_mem zero_le_one ht
+    have hh : |t^m-1| = 1-t^m := by
+      rw [abs_sub_comm,abs_of_nonneg (sub_nonneg.mpr (pow_le_one₀ ht.1 ht.2))]
+    simp [R,hu',ff347808,hh347808,abs_of_nonneg (pow_nonneg ht.1 m),hh]
+    ring
+  rw [eq,intervalIntegral.integral_div,
+    intervalIntegral.integral_sub (intervalIntegrable_const)
+      ((continuous_pow m).intervalIntegrable _ _),integral_pow] at hmax
+  simp at hmax hsmall
+  linarith

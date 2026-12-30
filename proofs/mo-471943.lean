@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_471943
-
 open OMA.S_mo_471943
 
 /-!
@@ -15,13 +14,12 @@ We prove all four parts purely constructively (zero `Classical.choice`):
    Grothendieck fibration.
 -/
 
-private theorem eqToHom_trans (C : SmallCat) {X Y Z : C.Obj}
-    (h₁ : X = Y) (h₂ : Y = Z) :
-    C.comp (eqToHom C h₁) (eqToHom C h₂) =
-      eqToHom C (h₁.trans h₂) := by
-  cases h₁
-  cases h₂
-  exact C.id_comp (C.id X)
+private theorem moveEq (C : SmallCat) {X Y Z : C.Obj} (e : X = Y)
+    {f : C.Hom X Z} {g : C.Hom Y Z} :
+    f = C.comp (eqToHom C e) g ↔ g = C.comp (eqToHom C e.symm) f := by
+  cases e
+  change f = C.comp (C.id X) g ↔ g = C.comp (C.id X) f
+  rw [C.id_comp, C.id_comp, eq_comm]
 
 private theorem pbObj_ext {I E B : SmallCat}
     {u : Functor I B} {p : Functor E B}
@@ -147,18 +145,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_471943.main := by
     let x : PbObj u p := ⟨i₁, e₁, he.symm⟩
     have hcompat :
         B.comp (u.map f) (eqToHom B y.eq) =
-          B.comp (eqToHom B x.eq) (p.map g) := by
-      calc
-        B.comp (u.map f) (eqToHom B y.eq)
-            = fB := rfl
-        _ = B.comp (B.id (u.obj i₁)) fB := (B.id_comp fB).symm
-        _ = B.comp (eqToHom B (he.symm.trans he)) fB := rfl
-        _ = B.comp (B.comp (eqToHom B he.symm) (eqToHom B he)) fB := by
-              rw [eqToHom_trans]
-        _ = B.comp (eqToHom B he.symm) (B.comp (eqToHom B he) fB) :=
-              B.assoc _ _ _
-        _ = B.comp (eqToHom B x.eq) (p.map g) := by
-              rw [hpg]
+          B.comp (eqToHom B x.eq) (p.map g) := (moveEq B x.eq).mpr hpg.symm
     let fg : PbHom x y := ⟨f, g, hcompat⟩
     refine ⟨x, rfl, fg, I.id_comp f, ?_⟩
     intro z h k hkf
@@ -166,70 +153,22 @@ theorem OMA.solution : type_of% @OMA.S_mo_471943.main := by
       B.comp (eqToHom B z.eq.symm)
         (B.comp (u.map k) (eqToHom B x.eq))
     have hkB : B.comp kB (p.map g) = p.map h.snd := by
-      calc
-        B.comp kB (p.map g)
-            = B.comp (eqToHom B z.eq.symm)
-                (B.comp (B.comp (u.map k) (eqToHom B x.eq)) (p.map g)) :=
-                  B.assoc _ _ _
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (u.map k) (B.comp (eqToHom B x.eq) (p.map g))) := by
-                rw [B.assoc]
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (u.map k) (B.comp (u.map f) (eqToHom B y.eq))) :=
-                congrArg (fun t => B.comp (eqToHom B z.eq.symm)
-                  (B.comp (u.map k) t)) hcompat.symm
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (B.comp (u.map k) (u.map f)) (eqToHom B y.eq)) :=
-                congrArg (B.comp (eqToHom B z.eq.symm))
-                  (B.assoc (u.map k) (u.map f) (eqToHom B y.eq)).symm
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (u.map (I.comp k f)) (eqToHom B y.eq)) :=
-                congrArg (fun t => B.comp (eqToHom B z.eq.symm)
-                  (B.comp t (eqToHom B y.eq))) (u.map_comp k f).symm
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (u.map h.fst) (eqToHom B y.eq)) :=
-                congrArg (fun t => B.comp (eqToHom B z.eq.symm)
-                  (B.comp (u.map t) (eqToHom B y.eq))) hkf
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (eqToHom B z.eq) (p.map h.snd)) := by
-                rw [h.compat]
-        _ = B.comp (B.comp (eqToHom B z.eq.symm) (eqToHom B z.eq))
-              (p.map h.snd) := (B.assoc _ _ _).symm
-        _ = B.comp (B.id (p.obj z.e)) (p.map h.snd) := by
-              rw [eqToHom_trans]
-              rfl
-        _ = p.map h.snd := B.id_comp _
+      unfold kB
+      erw [B.assoc, B.assoc, ← hcompat, ← B.assoc (u.map k), ← u.map_comp,
+        show I.comp k f = h.fst from hkf]
+      exact ((moveEq B z.eq).mp h.compat).symm
     obtain ⟨m₂, ⟨hm₂g, hm₂p⟩, hm₂uniq⟩ := hcart z.e h.snd kB hkB
     have hm_compat :
         B.comp (u.map k) (eqToHom B x.eq) =
-          B.comp (eqToHom B z.eq) (p.map m₂) := by
-      have hzid : B.comp (eqToHom B z.eq) (eqToHom B z.eq.symm) =
-          B.id (u.obj z.i) := eqToHom_trans B z.eq z.eq.symm
-      exact (B.id_comp (B.comp (u.map k) (eqToHom B x.eq))).symm.trans
-        ((congrArg (fun t => B.comp t (B.comp (u.map k) (eqToHom B x.eq))) hzid.symm).trans
-          ((B.assoc (eqToHom B z.eq) (eqToHom B z.eq.symm)
-            (B.comp (u.map k) (eqToHom B x.eq))).trans
-            (congrArg (B.comp (eqToHom B z.eq)) hm₂p.symm)))
+          B.comp (eqToHom B z.eq) (p.map m₂) := (moveEq B z.eq).mpr hm₂p
     refine ⟨⟨k, m₂, hm_compat⟩, ⟨pbHom_ext hkf hm₂g, rfl⟩, ?_⟩
     intro m' ⟨hm'fg, hm'k⟩
     have hm'fst : m'.fst = k := hm'k
     have hm'snd_g : E.comp m'.snd g = h.snd := congrArg PbHom.snd hm'fg
     have hm'snd_p : p.map m'.snd = kB := by
-      calc
-        p.map m'.snd
-            = B.comp (B.id (p.obj z.e)) (p.map m'.snd) := (B.id_comp _).symm
-        _ = B.comp (B.comp (eqToHom B z.eq.symm) (eqToHom B z.eq))
-              (p.map m'.snd) := by
-                rw [eqToHom_trans]
-                rfl
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (eqToHom B z.eq) (p.map m'.snd)) := B.assoc _ _ _
-        _ = B.comp (eqToHom B z.eq.symm)
-              (B.comp (u.map m'.fst) (eqToHom B x.eq)) := by
-                rw [← m'.compat]
-        _ = kB :=
-              congrArg (fun t => B.comp (eqToHom B z.eq.symm)
-                (B.comp (u.map t) (eqToHom B x.eq))) hm'fst
+      have e := (moveEq B z.eq).mp m'.compat
+      erw [hm'fst] at e
+      exact e
     exact pbHom_ext hm'fst (hm₂uniq m'.snd ⟨hm'snd_g, hm'snd_p⟩)
   · -- Part 2: 1-cell universal property of pullback in Cat
     intro X I E B u p V F hobj hmap

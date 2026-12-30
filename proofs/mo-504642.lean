@@ -19,17 +19,10 @@ theorem OMA.dirs_inj (b : Bool) : Function.Injective (OMA.dirs b) := by
 theorem OMA.dirs_ne (b : Bool) (i : Fin 8) : OMA.dirs b i ≠ 0 := by
   revert i; cases b <;> decide +kernel
 
-theorem OMA.dirs_rev (b c : Bool) (i : Fin 8) (h : b = c ∨ (i ≠ 0 ∧ i ≠ 7)) :
-    OMA.dirs c i.rev = - OMA.dirs b i := by
-  revert h; revert i; cases b <;> cases c <;> decide +kernel
-
-theorem OMA.dirs_diag (b : Bool) :
-    (OMA.dirs b 0).1 = (OMA.dirs b 0).2 ∧ (OMA.dirs b 7).1 = (OMA.dirs b 7).2 := by
-  cases b <;> decide +kernel
-
-theorem OMA.dirs_6 (b : Bool) : OMA.dirs b 6 = (1,0) := by cases b <;> decide +kernel
-
-theorem OMA.dirs_4 (b : Bool) : OMA.dirs b 4 = (0,1) := by cases b <;> decide +kernel
+theorem OMA.dirs_rev (b c : Bool) (i : Fin 8)
+    (h : (OMA.dirs b i).1 = (OMA.dirs b i).2 → b = c) :
+    OMA.dirs c i.rev = -OMA.dirs b i := by
+  revert h i; cases b <;> cases c <;> decide +kernel
 
 theorem OMA.isD_add (v w : ℤ × ℤ) (hw : (w.1 - w.2) % 5 = 0) :
     OMA.isD (v + w) = OMA.isD v := by
@@ -56,51 +49,24 @@ theorem OMA.nb_symm (u v : ℤ × ℤ) (h : v ∈ OMA.nb u) : u ∈ OMA.nb v := 
   rw [OMA.mem_nb] at h ⊢
   obtain ⟨i, rfl⟩ := h
   refine ⟨i.rev, ?_⟩
-  have key : OMA.isD u = OMA.isD (u + OMA.dirs (OMA.isD u) i) ∨ (i ≠ 0 ∧ i ≠ 7) := by
-    by_cases h0 : i = 0
-    · left
-      subst h0
-      rw [OMA.isD_add]
-      have := (OMA.dirs_diag (OMA.isD u)).1
-      omega
-    by_cases h7 : i = 7
-    · left
-      subst h7
-      rw [OMA.isD_add]
-      have := (OMA.dirs_diag (OMA.isD u)).2
-      omega
-    exact Or.inr ⟨h0, h7⟩
-  rw [OMA.dirs_rev _ _ i key]
-  abel
-
-theorem OMA.step (v : ℤ × ℤ) : v + (1,0) ∈ OMA.nb v ∧ v + (0,1) ∈ OMA.nb v := by
-  rw [OMA.mem_nb, OMA.mem_nb]
-  exact ⟨⟨6, by rw [OMA.dirs_6]⟩, ⟨4, by rw [OMA.dirs_4]⟩⟩
+  rw [OMA.dirs_rev (OMA.isD u) _ i]
+  · abel
+  · intro he
+    rw [OMA.isD_add _ _ (by omega)]
 
 theorem OMA.conn0 (a b : ℤ) : Relation.EqvGen (fun x y => y ∈ OMA.nb x) (0,0) (a,b) := by
-  have hx : ∀ a : ℤ, Relation.EqvGen (fun x y => y ∈ OMA.nb x) (0,0) (a,0) := by
-    intro a
-    refine Int.induction_on a (Relation.EqvGen.refl _) ?_ ?_
-    · intro k ih
-      refine Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.rel _ _ ?_)
-      have := (OMA.step ((k:ℤ),0)).1
-      simpa using this
-    · intro k ih
-      refine Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.symm _ _ (Relation.EqvGen.rel _ _ ?_))
-      have := (OMA.step (-(k:ℤ) - 1, 0)).1
-      simpa using this
-  have hy : ∀ b : ℤ, Relation.EqvGen (fun x y => y ∈ OMA.nb x) (a,0) (a,b) := by
-    intro b
-    refine Int.induction_on b (Relation.EqvGen.refl _) ?_ ?_
-    · intro k ih
-      refine Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.rel _ _ ?_)
-      have := (OMA.step (a,(k:ℤ))).2
-      simpa using this
-    · intro k ih
-      refine Relation.EqvGen.trans _ _ _ ih (Relation.EqvGen.symm _ _ (Relation.EqvGen.rel _ _ ?_))
-      have := (OMA.step (a, -(k:ℤ) - 1)).2
-      simpa using this
-  exact Relation.EqvGen.trans _ _ _ (hx a) (hy b)
+  have along (f : ℤ → ℤ × ℤ) (h : ∀ z, f (z+1) ∈ OMA.nb (f z)) (z : ℤ) :
+      Relation.EqvGen (fun x y => y ∈ OMA.nb x) (f 0) (f z) := by
+    refine Int.induction_on z (.refl _) ?_ ?_
+    · exact fun n ih => .trans _ _ _ ih (.rel _ _ (h _))
+    · exact fun n ih => .trans _ _ _ ih (.symm _ _ (.rel _ _ (by simpa using h (-↑n-1))))
+  refine .trans _ _ _ (along (fun t => (t,0)) ?_ a) (along (fun t => (a,t)) ?_ b)
+  · intro z
+    refine (OMA.mem_nb _ _).2 ⟨6,?_⟩
+    cases OMA.isD (z,0) <;> simp [OMA.dirs,directions]
+  · intro z
+    refine (OMA.mem_nb _ _).2 ⟨4,?_⟩
+    cases OMA.isD (a,z) <;> simp [OMA.dirs,directions]
 
 theorem OMA.pres (w : ℤ × ℤ) (hw : (w.1 - w.2) % 5 = 0) :
     preserves OMA.nb (Equiv.addRight w) := by
@@ -139,24 +105,21 @@ theorem OMA.glider_ok : supportsGlider OMA.nb (Equiv.addRight ((1,1) : ℤ × �
   · decide +kernel
   · decide +kernel
 
-theorem OMA.vic_pts : ((2,2) : ℤ × ℤ) ∈ vicinity OMA.nb OMA.A0 ∧
-    ((2,1) : ℤ × ℤ) ∈ vicinity OMA.nb OMA.A0 ∧ ((3,1) : ℤ × ℤ) ∈ vicinity OMA.nb OMA.A0 ∧
-    ((3,0) : ℤ × ℤ) ∈ vicinity OMA.nb OMA.A0 ∧ ((3,-1) : ℤ × ℤ) ∈ vicinity OMA.nb OMA.A0 := by
-  decide +kernel
+def OMA.reps : Fin 5 → ℤ × ℤ := ![(2,2),(2,1),(3,1),(3,0),(3,-1)]
+
+theorem OMA.vic_pts : ∀ i : Fin 5, OMA.reps i ∈ vicinity OMA.nb OMA.A0 ∧
+    (OMA.reps i).1 - (OMA.reps i).2 = i.val := by decide +kernel
 
 theorem OMA.cover (v : ℤ × ℤ) : ∃ (B : Finset (ℤ × ℤ)) (S : (ℤ × ℤ) ≃ (ℤ × ℤ)),
     supportsGlider OMA.nb (Equiv.addRight ((1,1) : ℤ × ℤ)) B ∧ preserves OMA.nb S ∧
       v ∈ (vicinity OMA.nb B).map S.toEmbedding := by
-  obtain ⟨p, hp, hpv⟩ : ∃ p ∈ vicinity OMA.nb OMA.A0, ((v - p).1 - (v - p).2) % 5 = 0 := by
-    obtain ⟨h1, h2, h3, h4, h5⟩ := OMA.vic_pts
-    have : (v.1 - v.2) % 5 = 0 ∨ (v.1 - v.2) % 5 = 1 ∨ (v.1 - v.2) % 5 = 2 ∨
-        (v.1 - v.2) % 5 = 3 ∨ (v.1 - v.2) % 5 = 4 := by omega
-    rcases this with h | h | h | h | h
-    · exact ⟨_, h1, by simp only [Prod.fst_sub, Prod.snd_sub]; omega⟩
-    · exact ⟨_, h2, by simp only [Prod.fst_sub, Prod.snd_sub]; omega⟩
-    · exact ⟨_, h3, by simp only [Prod.fst_sub, Prod.snd_sub]; omega⟩
-    · exact ⟨_, h4, by simp only [Prod.fst_sub, Prod.snd_sub]; omega⟩
-    · exact ⟨_, h5, by simp only [Prod.fst_sub, Prod.snd_sub]; omega⟩
+  let i : Fin 5 := ⟨((v.1 - v.2)%5).toNat, by omega⟩
+  let p := OMA.reps i
+  obtain ⟨hp,hd⟩ := OMA.vic_pts i
+  have hpv : ((v-p).1 - (v-p).2)%5 = 0 := by
+    simp only [Prod.fst_sub,Prod.snd_sub,p]
+    have : i.val = ((v.1 - v.2)%5).toNat := rfl
+    omega
   refine ⟨OMA.A0, Equiv.addRight (v - p), OMA.glider_ok, OMA.pres _ hpv, ?_⟩
   rw [Finset.mem_map]
   exact ⟨p, hp, by simp⟩

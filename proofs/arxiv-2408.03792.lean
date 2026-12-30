@@ -6,48 +6,28 @@ import OMAStatements.S_arxiv_2408_03792
 
 open MvPolynomial
 
+private lemma ratio {a b c i j k l : ℕ}
+    (h : a*i=b*j) (g : c*k=b*l) (pos : 0 < i*k) (le : j*l ≤ i*k) :
+    a*c ≤ b^2 := by
+  refine Nat.le_of_mul_le_mul_right ?_ pos
+  rw [mul_mul_mul_comm,h,g,mul_mul_mul_comm,sq]
+  exact Nat.mul_le_mul_left _ le
+
 theorem OMA.aux52 (p l : ℕ) : p.choose l * (p + 2).choose l ≤ (p + 1).choose l ^ 2 := by
   rcases Nat.lt_or_ge p l with h | h
   · simp [Nat.choose_eq_zero_of_lt h]
-  have h1 : p.choose l * (p + 1) = (p + 1).choose l * (p + 1 - l) := Nat.choose_mul_succ_eq p l
-  have h2 : (p + 1).choose l * (p + 2) = (p + 2).choose l * (p + 2 - l) :=
-    Nat.choose_mul_succ_eq (p + 1) l
-  obtain ⟨c, rfl⟩ := Nat.exists_eq_add_of_le h
-  have e1 : l + c + 1 - l = c + 1 := by omega
-  have e2 : l + c + 2 - l = c + 2 := by omega
-  rw [e1] at h1
-  rw [e2] at h2
-  have hpos : 0 < (l + c + 1) * (c + 2) := by positivity
-  refine Nat.le_of_mul_le_mul_right ?_ hpos
-  calc (l + c).choose l * (l + c + 2).choose l * ((l + c + 1) * (c + 2))
-      = ((l + c).choose l * (l + c + 1)) * ((l + c + 2).choose l * (c + 2)) := by ring
-    _ = ((l + c + 1).choose l * (c + 1)) * ((l + c + 1).choose l * (l + c + 2)) := by
-        rw [h1, h2]
-    _ = (l + c + 1).choose l ^ 2 * ((c + 1) * (l + c + 2)) := by ring
-    _ ≤ (l + c + 1).choose l ^ 2 * ((l + c + 1) * (c + 2)) :=
-        Nat.mul_le_mul_left _ (by nlinarith)
+  apply ratio (Nat.choose_mul_succ_eq p l) (Nat.choose_mul_succ_eq (p+1) l).symm
+  · exact Nat.mul_pos (by omega) (by omega)
+  · rw [show p+1+1-l = (p+1-l)+1 by omega]
+    nlinarith [Nat.sub_le (p+1) l]
 
 theorem OMA.auxRow (n l : ℕ) : n.choose l * n.choose (l + 2) ≤ n.choose (l + 1) ^ 2 := by
   rcases Nat.lt_or_ge n (l + 2) with h | h
   · simp [Nat.choose_eq_zero_of_lt h]
-  have h1 : n.choose (l + 1) * (l + 1) = n.choose l * (n - l) := Nat.choose_succ_right_eq n l
-  have h2 : n.choose (l + 1 + 1) * (l + 1 + 1) = n.choose (l + 1) * (n - (l + 1)) :=
-    Nat.choose_succ_right_eq n (l + 1)
-  obtain ⟨c, rfl⟩ := Nat.exists_eq_add_of_le h
-  have e1 : l + 2 + c - l = c + 2 := by omega
-  have e2 : l + 2 + c - (l + 1) = c + 1 := by omega
-  rw [e1] at h1
-  rw [e2] at h2
-  have hpos : 0 < (c + 2) * (l + 2) := by positivity
-  refine Nat.le_of_mul_le_mul_right ?_ hpos
-  calc (l + 2 + c).choose l * (l + 2 + c).choose (l + 2) * ((c + 2) * (l + 2))
-      = ((l + 2 + c).choose l * (c + 2)) * ((l + 2 + c).choose (l + 1 + 1) * (l + 1 + 1)) := by
-        ring
-    _ = ((l + 2 + c).choose (l + 1) * (l + 1)) * ((l + 2 + c).choose (l + 1) * (c + 1)) := by
-        rw [← h1, h2]
-    _ = (l + 2 + c).choose (l + 1) ^ 2 * ((l + 1) * (c + 1)) := by ring
-    _ ≤ (l + 2 + c).choose (l + 1) ^ 2 * ((c + 2) * (l + 2)) :=
-        Nat.mul_le_mul_left _ (by nlinarith)
+  apply ratio (Nat.choose_succ_right_eq n l).symm (Nat.choose_succ_right_eq n (l+1))
+  · exact Nat.mul_pos (by omega) (by omega)
+  · rw [mul_comm]
+    exact Nat.mul_le_mul (by omega) (by omega)
 
 theorem OMA.auxExpand (m₁ m₂ : ℕ) :
     ((X 1 + 1) ^ m₁ * (X 0 + X 1 + 1) ^ m₂ : MvPolynomial (Fin 2) ℝ) =
@@ -119,41 +99,12 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2408_03792.main := by
     positivity
   · intro j d
     rw [OMA.auxCoeff, OMA.auxCoeff, OMA.auxCoeff]
-    fin_cases j
-    · have e0 : (d + Finsupp.single (0 : Fin 2) (2 : ℕ) : Fin 2 →₀ ℕ) 0 = d 0 + 2 := by simp
-      have e1 : (d + Finsupp.single (0 : Fin 2) (2 : ℕ) : Fin 2 →₀ ℕ) 1 = d 1 := by simp
-      have f0 : (d + Finsupp.single (0 : Fin 2) (1 : ℕ) : Fin 2 →₀ ℕ) 0 = d 0 + 1 := by simp
-      have f1 : (d + Finsupp.single (0 : Fin 2) (1 : ℕ) : Fin 2 →₀ ℕ) 1 = d 1 := by simp
-      simp only [Fin.zero_eta, e0, e1, f0, f1]
-      have hN : m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1) *
-          (m₂.choose (d 0 + 2) * (m₁ + m₂ - (d 0 + 2)).choose (d 1)) ≤
-          (m₂.choose (d 0 + 1) * (m₁ + m₂ - (d 0 + 1)).choose (d 1)) ^ 2 := by
-        rcases Nat.lt_or_ge m₂ (d 0 + 2) with h | h
-        · simp [Nat.choose_eq_zero_of_lt h]
-        obtain ⟨p, hp⟩ : ∃ p, m₁ + m₂ - (d 0 + 2) = p := ⟨_, rfl⟩
-        have hp1 : m₁ + m₂ - (d 0 + 1) = p + 1 := by omega
-        have hp2 : m₁ + m₂ - d 0 = p + 2 := by omega
-        rw [hp, hp1, hp2]
-        calc m₂.choose (d 0) * (p + 2).choose (d 1) * (m₂.choose (d 0 + 2) * p.choose (d 1))
-            = (m₂.choose (d 0) * m₂.choose (d 0 + 2)) *
-                (p.choose (d 1) * (p + 2).choose (d 1)) := by ring
-          _ ≤ m₂.choose (d 0 + 1) ^ 2 * (p + 1).choose (d 1) ^ 2 :=
-              Nat.mul_le_mul (OMA.auxRow m₂ (d 0)) (OMA.aux52 p (d 1))
-          _ = (m₂.choose (d 0 + 1) * (p + 1).choose (d 1)) ^ 2 := by ring
-      exact_mod_cast hN
-    · have e0 : (d + Finsupp.single (1 : Fin 2) (2 : ℕ) : Fin 2 →₀ ℕ) 0 = d 0 := by simp
-      have e1 : (d + Finsupp.single (1 : Fin 2) (2 : ℕ) : Fin 2 →₀ ℕ) 1 = d 1 + 2 := by simp
-      have f0 : (d + Finsupp.single (1 : Fin 2) (1 : ℕ) : Fin 2 →₀ ℕ) 0 = d 0 := by simp
-      have f1 : (d + Finsupp.single (1 : Fin 2) (1 : ℕ) : Fin 2 →₀ ℕ) 1 = d 1 + 1 := by simp
-      simp only [Fin.mk_one, e0, e1, f0, f1]
-      have hN : m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1) *
-          (m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1 + 2)) ≤
-          (m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1 + 1)) ^ 2 := by
-        calc m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1) *
-              (m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1 + 2))
-            = m₂.choose (d 0) ^ 2 *
-                ((m₁ + m₂ - d 0).choose (d 1) * (m₁ + m₂ - d 0).choose (d 1 + 2)) := by ring
-          _ ≤ m₂.choose (d 0) ^ 2 * (m₁ + m₂ - d 0).choose (d 1 + 1) ^ 2 :=
-              Nat.mul_le_mul_left _ (OMA.auxRow _ _)
-          _ = (m₂.choose (d 0) * (m₁ + m₂ - d 0).choose (d 1 + 1)) ^ 2 := by ring
-      exact_mod_cast hN
+    fin_cases j <;> simp [Finsupp.single_apply] <;> norm_cast
+    · rcases Nat.lt_or_ge m₂ (d 0+2) with h|h
+      · simp [Nat.choose_eq_zero_of_lt h]
+      set p := m₁+m₂-(d 0+2)
+      rw [show m₁+m₂-(d 0+1)=p+1 by omega,show m₁+m₂-d 0=p+2 by omega,
+        mul_mul_mul_comm,mul_pow]
+      exact Nat.mul_le_mul (OMA.auxRow _ _) (by rw [mul_comm]; exact OMA.aux52 _ _)
+    · rw [mul_mul_mul_comm,mul_pow,← sq]
+      exact Nat.mul_le_mul_left _ (OMA.auxRow _ _)

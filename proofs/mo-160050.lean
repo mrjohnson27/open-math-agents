@@ -1,53 +1,43 @@
 import OMAStatements.S_mo_160050
-/- References:
-David Wihl, Reducing search space by probability, 2014, https://mathoverflow.net/questions/160050
--/
-open OMA.S_mo_160050 Finset
+import Mathlib
 
-lemma probe_gain (key : Sheet) (i : Fin 91) (c : Fin 5) :
-    score key (probe none) < score key (probe (some (i,c))) ↔ c.succ = key (question i) := by
-  let j := question i
-  let hit (p : Probe) (k : Fin 100) : ℕ := if probe p k = key k then 1 else 0
-  let p : Probe := some (i,c)
-  have same : ∑ k ∈ univ.erase j, hit p k = ∑ k ∈ univ.erase j, hit none k := by
-    apply sum_congr rfl
-    intro k hk
-    have h : k ≠ question i := (mem_erase.mp hk).1
-    have heq : probe p k = probe none k := by
-      exact Function.update_of_ne h c.succ (fun _ : Fin 100 => (0 : Fin 6))
-    unfold hit
-    rw [heq]
-  change (∑ k, hit none k) < (∑ k, hit p k) ↔ _
-  rw [← sum_erase_add univ (hit none) (mem_univ j), ← sum_erase_add univ (hit p) (mem_univ j), same,
-    Nat.add_lt_add_iff_left]
-  by_cases h : c.succ = key (question i)
-  · have hz : (0 : Fin 6) ≠ key (question i) := by
-      rw [← h]
-      exact (Fin.succ_ne_zero c).symm
-    simp [hit, p, j, probe, h, hz]
-  · simp [hit, p, j, probe, h]
+open OMA.S_mo_160050
 
-lemma decode_question (key : Sheet) (i : Fin 91) :
-    decode (fun p => score key (probe p)) (question i) = key (question i) := by
-  unfold decode
-  rw [dif_pos (show (question i).val < 91 from i.isLt)]
-  change (if h : (univ.filter (fun c : Fin 5 => score key (probe none) <
-      score key (probe (some (i,c))))).Nonempty then _ else _) = _
-  split
-  next h =>
-    exact (probe_gain key i _).mp (mem_filter.mp (min'_mem _ h)).2
-  next h =>
-    by_contra hn
-    obtain ⟨c, hc⟩ := Fin.exists_succ_eq.mpr (Ne.symm hn)
-    exact h ⟨c, mem_filter.mpr ⟨mem_univ _, (probe_gain key i c).mpr hc⟩⟩
-
+open Finset in
 theorem OMA.solution : type_of% @OMA.S_mo_160050.main := by
-  constructor
-  · simp [Probe]
-  · intro key
-    change 90 < ∑ j : Fin 100, (if decode (fun p => score key (probe p)) j = key j then 1 else 0 : ℕ)
-    rw [Fin.sum_univ_add (a := 91) (b := 9)]
-    have h (i : Fin 91) : decode (fun p => score key (probe p)) (Fin.castAdd 9 i) =
-        key (Fin.castAdd 9 i) := decode_question key i
-    simp only [h, if_true, sum_const, card_univ, Fintype.card_fin, smul_eq_mul, mul_one]
-    omega
+  refine ⟨by simp [Fintype.card_option, Fintype.card_prod], fun key => ?_⟩
+  have hopt : ∀ (i : Fin 91) (c : Fin 5),
+      score key (probe none) <
+        score key (probe (some (i, c))) ↔
+      key (question i) = c.succ := by
+    intro i c
+    unfold score probe
+    dsimp only
+    rw [← sum_erase_add _ _ (mem_univ (question i)),
+        ← sum_erase_add _ _ (mem_univ (question i))]
+    have e : ∑ x ∈ univ.erase (question i),
+        (if Function.update (fun _ => (0 : Fin 6)) (question i) c.succ x = key x then 1 else 0) =
+        ∑ x ∈ univ.erase (question i), (if (0 : Fin 6) = key x then 1 else 0) := by
+      refine sum_congr rfl fun x hx => ?_
+      rw [Function.update_of_ne (ne_of_mem_erase hx)]
+    simp only [e, Nat.add_lt_add_iff_left, Function.update_self]
+    split_ifs with h g <;> simp_all [eq_comm]
+    exact Fin.succ_ne_zero c (g.trans h.symm)
+  have hdec : ∀ j : Fin 100, j.val < 91 →
+      decode (fun p => score key (probe p)) j = key j := by
+    intro j hj
+    unfold decode
+    rw [dif_pos hj]
+    dsimp only
+    split
+    · rename_i h
+      exact ((hopt _ _).mp (mem_filter.mp (min'_mem _ h)).2).symm
+    · rename_i h
+      by_contra hk
+      obtain ⟨c0, hc0⟩ := Fin.exists_succ_eq_of_ne_zero (Ne.symm hk)
+      exact h ⟨c0, mem_filter.mpr ⟨mem_univ _, (hopt _ _).mpr hc0.symm⟩⟩
+  refine lt_of_lt_of_le (show 90 < ∑ j : Fin 100, if j.val < 91 then 1 else 0 by decide) ?_
+  refine sum_le_sum fun j _ => ?_
+  by_cases h : j.val < 91
+  · simp [h, hdec j h]
+  · simp [h]

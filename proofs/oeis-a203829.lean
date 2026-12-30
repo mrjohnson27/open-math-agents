@@ -46,24 +46,6 @@ lemma card_cons (n : ℕ) (Q : List R → Prop) [DecidablePred Q] :
   refine Finset.sum_congr rfl fun _ _ => ?_
   rw [Finset.card_filter]
 
-noncomputable def f (n : ℕ) (r : R) : ℕ :=
-  ((LL n).filter fun l => (r::l).IsChain adj).card
-
-lemma a_eq (n : ℕ) : a n = ∑ r : R, f n r := by
-  have e : {l : List R // l.length = n+1 ∧ IsSolution l} ≃
-      {l // l ∈ (LL (n+1)).filter (fun l => l.IsChain adj)} :=
-    Equiv.subtypeEquivRight (fun l => by simp only [Finset.mem_filter, mem_LL]; rfl)
-  rw [a, Nat.card_congr e, Nat.card_eq_fintype_card, Fintype.card_coe, card_cons]
-  rfl
-
-lemma f_zero (r : R) : f 0 r = 1 := by simp [f, LL, Finset.filter_singleton]
-
-lemma f_succ (n : ℕ) (r : R) :
-    f (n+1) r = ∑ s : R, if adj r s then f n s else 0 := by
-  rw [f, card_cons]
-  refine Finset.sum_congr rfl fun s _ => ?_
-  by_cases h : adj r s <;> simp [List.isChain_cons_cons, h, f]
-
 -- Check the initial recurrence by summing over the 27 rows.
 open Finset
 
@@ -72,12 +54,19 @@ def W : ℕ → R → ℕ
   | n+1,r => ∑ s : R, if adj r s then W n s else 0
 
 lemma eqW (n : ℕ) : a n = ∑ r : R, W n r := by
-  rw [a_eq]
-  have e (k : ℕ) (r : R) : f k r = W k r := by
+  have count (k : ℕ) (r : R) :
+      ((LL k).filter fun l => (r::l).IsChain adj).card = W k r := by
     induction k generalizing r with
-    | zero => exact f_zero r
-    | succ k ih => simp only [W,f_succ,ih]
-  simp_rw [e]
+    | zero => simp [W,LL,Finset.filter_singleton]
+    | succ k ih =>
+      rw [W,card_cons]
+      refine Finset.sum_congr rfl fun s _ => ?_
+      by_cases h : adj r s <;> simp [List.isChain_cons_cons,h,ih]
+  have e : {l : List R // l.length = n+1 ∧ IsSolution l} ≃
+      {l // l ∈ (LL (n+1)).filter (fun l => l.IsChain adj)} :=
+    Equiv.subtypeEquivRight (fun l => by simp only [Finset.mem_filter, mem_LL]; rfl)
+  rw [a, Nat.card_congr e, Nat.card_eq_fintype_card, Fintype.card_coe, card_cons]
+  simp only [count]
 
 lemma step (n : ℕ) (r : R) : W (n+2) r + 2*W n r = 9*W (n+1) r := by
   induction n generalizing r with
@@ -111,11 +100,9 @@ lemma exactValue (n : ℕ) : 2 * √73 * (a n : ℝ) * 2^n =
 
 open PowerSeries in
 theorem full : type_of% @OMA.S_oeis_a203829.main := by
-  refine ⟨fun n hn => ?_, ?_, fun n _ => ?_⟩
-  · obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-    have := a_rec (m + 1)
-    simp at this ⊢
-    linarith
+  refine ⟨?_, ?_, fun n _ => ?_⟩
+  · rintro (_|_|_|m) h <;> try omega
+    simpa [sub_eq_add_neg] using a_rec (m+1)
   · ext (_|_|m) <;>
       simp [show (a 1 : ℚ) = 225 by exact_mod_cast a1,
         show (a 2 : ℚ) = 1971 by exact_mod_cast a2,pow_succ,mul_add,mul_sub,

@@ -4,9 +4,9 @@ namespace A191792
 noncomputable section
 open PowerSeries OMA.S_oeis_a191792
 
-lemma ec (n : ℕ) : coeff n excSeries = (excursions n).length := by simp [excSeries, wordSeries]
+lemma ec (n : ℕ) : coeff n excSeries = (excursions n).length := by simp [excSeries,wordSeries]
 
-lemma pc (n : ℕ) : coeff n prefixSeries = (prefixes n).length := by simp [prefixSeries, wordSeries]
+lemma pc (n : ℕ) : coeff n prefixSeries = (prefixes n).length := by simp [prefixSeries,wordSeries]
 
 lemma jc (n : ℕ) (l r : ℕ → List Word) (j : Word → Word → Word) :
     ((joinWords n (l ·) (r ·) j).length : ℚ) = coeff n (wordSeries l * wordSeries r) := by
@@ -41,7 +41,7 @@ lemma hp : prefixSeries = excSeries + X*excSeries*prefixSeries := by
 abbrev D := derivative ℚ
 
 lemma fo {f : ℚ⟦X⟧} (A B S : Polynomial ℚ) (ha : A ≠ 0) (hs : S ≠ 0) (h : A * D f + B * f = S) : DFinite f := by
-  have hd := congrArg D h
+  have hd := congr(D $h)
   simp only [map_add, Derivation.leibniz, smul_eq_mul, derivative_coe] at hd
   refine ⟨2, ![S * B.derivative - S.derivative * B, S * (A.derivative + B) - S.derivative * A, S * A], mul_ne_zero hs ha, ?_⟩
   simp [Fin.sum_univ_succ]
@@ -57,24 +57,22 @@ lemma ode : X*(1-2*X^2-5*X^4-2*X^6+X^8)*D G + (1-2*X-2*X^2-4*X^3-5*X^4+4*X^5-2*X
   let t := 1+X*G
   have hQ : B * Y^2 = E := by
     linear_combination 4*X*(t^2*he + (t - X^2*(1+X^2)*(excSeries*t+G-t))*hp)
-  have hd : D B*Y^2 + 2*B*Y*D Y = D E := by
-    have hh := congrArg D hQ
-    simp only [Derivation.leibniz, smul_eq_mul, derivative_pow] at hh
-    norm_num at hh
-    linear_combination hh
+  have hd := congr(D $hQ)
+  simp only [Derivation.leibniz, smul_eq_mul, derivative_pow] at hd
+  norm_num at hd
   have hl : 2*B*E*D Y = (B*D E-D B*E)*Y := by
     linear_combination B*Y*hd - (D B*Y+2*B*D Y)*hQ
-  have h (n : ℕ) [n.AtLeastTwo] : D (OfNat.ofNat n) = 0 := D.map_natCast n
-  simp [E,B,Y, Derivation.leibniz,h] at hl
+  simp [E,B,Y,←map_ofNat C] at hl
+  simp only [map_ofNat] at hl
   apply mul_left_cancel₀ (a := (4:ℚ⟦X⟧)) fun h => by
-    simpa [map_ofNat] using congrArg constantCoeff h
+    simpa [map_ofNat] using congr(constantCoeff $h)
   linear_combination hl
 
 lemma df : DFinite G := by
   let z := (Polynomial.X : Polynomial ℚ)
   refine fo (z*(1-2*z^2-5*z^4-2*z^6+z^8)) (1-2*z-2*z^2-4*z^3-5*z^4+4*z^5-2*z^6+2*z^7+z^8)
     (1+2*z^2-2*z^4-z^6) (fun h => ?_) (fun h => ?_) ?_
-  all_goals try have := congrArg (Polynomial.eval 2) h; norm_num [z] at this
+  all_goals try have := congr(Polynomial.eval 2 $h); norm_num [z] at this
   · have c (n : ℕ) [n.AtLeastTwo] : ((OfNat.ofNat n : Polynomial ℚ) : ℚ⟦X⟧) = OfNat.ofNat n :=
       map_natCast (Polynomial.coeToPowerSeries.ringHom (R := ℚ)) n
     simpa [z, c] using ode
@@ -83,10 +81,9 @@ end
 end A191792
 
 open A191792 PowerSeries in
-theorem OMA.solution : type_of% @OMA.S_oeis_a191792.main := by
-  refine ⟨df, fun n hn => ?_⟩
-  simp only [OMA.S_oeis_a191792.a, ← pc]
-  obtain ⟨m,rfl⟩ := Nat.exists_eq_add_of_le' hn
-  have hc := congrArg (coeff (m+8)) ode
-  cases m <;> simp [← map_ofNat PowerSeries.C, add_mul, sub_mul, mul_assoc,
-    coeff_C_mul, coeff_derivative, coeff_X_pow_mul', add_assoc] at hc ⊢ <;> linear_combination hc
+theorem OMA.solution : type_of% @OMA.S_oeis_a191792.main :=
+  ⟨df,fun | m+8,_ => by
+             simp only [OMA.S_oeis_a191792.a, ← pc]
+             have hc := congr(coeff (m+8) $ode)
+             cases m <;> simp [←map_ofNat C,add_mul,sub_mul,mul_assoc,coeff_C_mul,
+               coeff_derivative,coeff_X_pow_mul',add_assoc] at hc ⊢ <;> linarith⟩

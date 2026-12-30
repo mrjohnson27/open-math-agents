@@ -48,44 +48,26 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_422046.main) := by
     simp [F, this]
   obtain ⟨Φ, A, hΦ, hA, hΦV, hAV, hF⟩ :=
     H _ (isCompact_closedBall _ _) F hFs hFV
-  have hA1 : ContDiff ℝ ∞ (fun y => A y 1) := contDiff_pi.1 hA 1
-  have hA2 : ContDiff ℝ ∞ (fun y => A y 2) := contDiff_pi.1 hA 2
+  have hA' := contDiff_pi.1 hA
   have cΦ : HasCompactSupport Φ := HasCompactSupport.intro (isCompact_closedBall (0 : Fin 3 → ℝ) 2) hΦV
-  have cA1 : HasCompactSupport (fun y => A y 1) :=
+  have cA (i : Fin 3) : HasCompactSupport (fun y => A y i) :=
     HasCompactSupport.intro (isCompact_closedBall (0 : Fin 3 → ℝ) 2)
-      (fun (x : Fin 3 → ℝ) (hx : x ∉ Metric.closedBall (0 : Fin 3 → ℝ) 2) => by simp [hAV x hx])
-  have cA2 : HasCompactSupport (fun y => A y 2) :=
-    HasCompactSupport.intro (isCompact_closedBall (0 : Fin 3 → ℝ) 2)
-      (fun (x : Fin 3 → ℝ) (hx : x ∉ Metric.closedBall (0 : Fin 3 → ℝ) 2) => by simp [hAV x hx])
+      (fun x hx => by simp [hAV x hx])
   have hpt : ∀ x, ψ x = OMA.S_mo_422046.partialDeriv 0 Φ x +
       (OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x -
         OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x) := by
     intro x
     have := congrFun (hF x) 0
     simpa [F, OMA.S_mo_422046.grad, OMA.S_mo_422046.curl] using this
-  have i0 : MeasureTheory.Integrable (fun x => OMA.S_mo_422046.partialDeriv 0 Φ x) := by
-    simp_rw [pd_eq Φ hΦ 0]; exact int_fd Φ hΦ cΦ _
-  have i1 : MeasureTheory.Integrable
-      (fun x => OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x) := by
-    simp_rw [pd_eq _ hA2 1]; exact int_fd _ hA2 cA2 _
-  have i2 : MeasureTheory.Integrable
-      (fun x => OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x) := by
-    simp_rw [pd_eq _ hA1 2]; exact int_fd _ hA1 cA1 _
-  have hint : ∫ x, ψ x = 0 := by
-    simp_rw [hpt]
-    have e1 : ∫ x, (OMA.S_mo_422046.partialDeriv 0 Φ x +
-        (OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x -
-          OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x)) =
-        (∫ x, OMA.S_mo_422046.partialDeriv 0 Φ x) +
-        ∫ x, (OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x -
-          OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x) :=
-      MeasureTheory.integral_add i0 (i1.sub i2)
-    have e2 : ∫ x, (OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x -
-          OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x) =
-        (∫ x, OMA.S_mo_422046.partialDeriv 1 (fun y => A y 2) x) -
-          ∫ x, OMA.S_mo_422046.partialDeriv 2 (fun y => A y 1) x :=
-      MeasureTheory.integral_sub i1 i2
-    rw [e1, e2, int_pd_zero Φ hΦ cΦ 0, int_pd_zero _ hA2 cA2 1, int_pd_zero _ hA1 cA1 2]
-    simp
-  have hpos : 0 < ∫ x, ψ x := ψ.integral_pos
-  linarith
+  have hi (g : (Fin 3 → ℝ) → ℝ) (hg : ContDiff ℝ ∞ g) (hc : HasCompactSupport g)
+      (i : Fin 3) : MeasureTheory.Integrable (OMA.S_mo_422046.partialDeriv i g) := by
+    rw [funext (pd_eq g hg i)]
+    exact int_fd _ hg hc _
+  have i1 := hi _ (hA' 2) (cA 2) 1
+  have i2 := hi _ (hA' 1) (cA 1) 2
+  apply (show 0 < ∫ x, ψ x from ψ.integral_pos).ne'
+  simp_rw [hpt]
+  erw [MeasureTheory.integral_add (hi Φ hΦ cΦ 0) (i1.sub i2), MeasureTheory.integral_sub i1 i2,
+    int_pd_zero Φ hΦ cΦ 0, int_pd_zero _ (hA' 2) (cA 2) 1,
+    int_pd_zero _ (hA' 1) (cA 1) 2]
+  simp

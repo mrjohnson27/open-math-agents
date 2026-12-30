@@ -27,53 +27,40 @@ private lemma transportNW {X K L : Type} [TopologicalSpace X] {f : X → K} (h :
   rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩
   exact hj (hs ⟨a, ha, rfl⟩ ⟨b, hb, rfl⟩)
 
-private lemma vanish {X K : Type} [TopologicalSpace X] [Field K] [TopologicalSpace K] [T2Space K] [T1Space K] {f g : X → K} (h : NW f) (hg : Continuous g) (c : K) (he : ∀ x, f x * g x = c * g x) (x : X) : g x = 0 := by
+private lemma vanish {X K : Type} [TopologicalSpace X] [Field K] [TopologicalSpace K] [T2Space K] {f g : X → K} (h : NW f) (hg : Continuous g) (c : K) (he : ∀ x, f x * g x = c * g x) (x : X) : g x = 0 := by
   by_contra hx
   apply h {y | g y ≠ 0} (isOpen_ne_fun hg continuous_const) ⟨x, hx⟩
   rintro _ ⟨a, ha, rfl⟩ _ ⟨b, hb, rfl⟩
   exact (mul_right_cancel₀ ha (he a)).trans (mul_right_cancel₀ hb (he b)).symm
 
-private noncomputable def complexF {X : Type} [TopologicalSpace X] (f : BoundedContinuousFunction X ℝ) : BoundedContinuousFunction X ℂ := ⟨⟨fun x => (f x : ℂ), by fun_prop⟩, by
-  obtain ⟨C, hC⟩ := f.map_bounded'
-  refine ⟨C, ?_⟩
-  intro x y
-  change dist (f x : ℂ) (f y : ℂ) ≤ C
-  rw [dist_eq_norm, ← Complex.ofReal_sub, Complex.norm_real]
-  exact hC x y⟩
+private noncomputable def complexF {X : Type} [TopologicalSpace X] (f : BoundedContinuousFunction X ℝ) : BoundedContinuousFunction X ℂ :=
+  BoundedContinuousFunction.comp _ Complex.isometry_ofReal.lipschitz f
 
 theorem OMA.solution : type_of% @OMA.S_mo_423515.main := by
   intro X ht hc
+  have test (f : C(X,ℝ))
+      (h : ∀ (g : BoundedContinuousFunction X ℝ) (c : ℝ), (∀ y, f y * g y = c * g y) →
+        ∀ x, g x = 0) : NW f := by
+    rintro U ho ⟨x,hx⟩ hs
+    obtain ⟨g,hg,hu⟩ := bump ho hx
+    have hz := h g (f x) (fun y => by
+      by_cases hy : y ∈ U
+      · rw [hs ⟨y,hy,rfl⟩ ⟨x,hx,rfl⟩]
+      · simp [hu y hy]) x
+    exact one_ne_zero (hg.symm.trans hz)
   refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
   · rintro ⟨f,h⟩
     refine ⟨f, fun g c he => ?_⟩
     ext x
     exact vanish h g.continuous c (fun y => DFunLike.congr_fun he y) x
   · rintro ⟨f,h⟩
-    refine ⟨f, fun U ho ⟨x,hx⟩ hs => ?_⟩
-    obtain ⟨g,hg,hu⟩ := bump ho hx
-    have he := h g.toContinuousMap (f x) (by
-      ext y
-      change f y * g y = f x * g y
-      by_cases hy : y ∈ U
-      · rw [hs ⟨y,hy,rfl⟩ ⟨x,hx,rfl⟩]
-      · simp [hu y hy])
-    have hz : g x = 0 := DFunLike.congr_fun he x
-    linarith
+    exact ⟨f,test f fun g c e => DFunLike.congr_fun (h g.toContinuousMap c (DFunLike.ext _ _ e))⟩
   · rintro ⟨f,h⟩
     refine ⟨boundedF f, fun g c he => ?_⟩
     ext x
     exact vanish (transportNW h Real.arctan_injective) g.continuous c (fun y => DFunLike.congr_fun he y) x
   · rintro ⟨f,h⟩
-    refine ⟨f.toContinuousMap, fun U ho ⟨x,hx⟩ hs => ?_⟩
-    obtain ⟨g,hg,hu⟩ := bump ho hx
-    have he := h g (f x) (by
-      ext y
-      change f y * g y = f x * g y
-      by_cases hy : y ∈ U
-      · exact congrArg (· * g y) (hs ⟨y,hy,rfl⟩ ⟨x,hx,rfl⟩)
-      · simp [hu y hy])
-    have hz : g x = 0 := DFunLike.congr_fun he x
-    linarith
+    exact ⟨f.toContinuousMap,test _ fun g c e => DFunLike.congr_fun (h g c (DFunLike.ext _ _ e))⟩
   · rintro ⟨f,h⟩
     refine ⟨complexF (boundedF f), fun x => Complex.conj_ofReal _, fun g c he => ?_⟩
     apply DFunLike.ext
@@ -81,18 +68,12 @@ theorem OMA.solution : type_of% @OMA.S_mo_423515.main := by
     exact vanish (transportNW (transportNW h Real.arctan_injective) Complex.ofReal_injective) g.continuous c (fun y => DFunLike.congr_fun he y) x
   · rintro ⟨f, hf, h⟩
     let r : C(X, ℝ) := ⟨fun y => (f y).re, by fun_prop⟩
-    refine ⟨r, fun U ho ⟨x,hx⟩ hs => ?_⟩
-    obtain ⟨g,hg,hu⟩ := bump ho hx
-    have hi (z : X) : (f z).im = 0 := by
-      have hh := congrArg Complex.im (hf z)
-      change -(f z).im = (f z).im at hh
-      linarith
-    have he := h (complexF g) (f x) (by
+    refine ⟨r,test r fun g c e x => ?_⟩
+    have hz := h (complexF g) c (by
       apply DFunLike.ext
       intro y
-      change f y * (g y : ℂ) = f x * (g y : ℂ)
-      by_cases hy : y ∈ U
-      · exact congrArg (· * (g y : ℂ)) (Complex.ext (hs ⟨y,hy,rfl⟩ ⟨x,hx,rfl⟩) ((hi y).trans (hi x).symm))
-      · simp [hu y hy])
-    have hz : (g x : ℂ) = 0 := DFunLike.congr_fun he x
-    simp [hg] at hz
+      change f y * (g y : ℂ) = (c : ℂ) * g y
+      rw [← Complex.conj_eq_iff_re.mp (hf y)]
+      exact_mod_cast e y)
+    exact Complex.ofReal_injective (show (g x : ℂ) = (↑(0 : ℝ) : ℂ) by
+      rw [Complex.ofReal_zero]; exact DFunLike.congr_fun hz x)

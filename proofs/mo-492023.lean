@@ -6,63 +6,6 @@ open scoped ENNReal Topology
 
 namespace MonotoneSingularControlProof
 
-private theorem from_left (f : ℝ → ℝ) (hf : Monotone f)
-    (hleft : ∀ t, ContinuousWithinAt f (Iic t) t) :
-    Function.leftLim (through f hf) = f ∧
-      (∀ s t : ℝ, s ≤ t →
-        ((through f hf).measure (Ico s t)).toReal = f t - f s ∧
-        ((through f hf).measure (Icc s t)).toReal = through f hf t - f s) ∧
-      (∀ s : ℝ, ((through f hf).measure {s}).toReal = through f hf s - f s) := by
-  have hback : Function.leftLim (through f hf) = f := by
-    funext t
-    exact (leftLim_rightLim (hf.tendsto_leftLim t)).trans (hleft t).leftLim_eq
-  refine ⟨hback, ?_, ?_⟩
-  · intro s t hst
-    have hthrough : f s ≤ through f hf t := hf.le_rightLim hst
-    rw [StieltjesFunction.measure_Ico, StieltjesFunction.measure_Icc, hback]
-    exact ⟨ENNReal.toReal_ofReal (sub_nonneg.mpr (hf hst)),
-      ENNReal.toReal_ofReal (sub_nonneg.mpr hthrough)⟩
-  · intro s
-    rw [StieltjesFunction.measure_singleton, hback]
-    exact ENNReal.toReal_ofReal (sub_nonneg.mpr (hf.le_rightLim le_rfl))
-
-private theorem from_right (g : StieltjesFunction ℝ) :
-    (∀ t : ℝ, ContinuousWithinAt (Function.leftLim g) (Iic t) t) ∧
-      through (Function.leftLim g) g.mono.leftLim = g := by
-  refine ⟨fun t => continuousWithinAt_leftLim_Iic (g.mono.tendsto_leftLim t), ?_⟩
-  ext t
-  exact (rightLim_leftLim (g.mono.tendsto_rightLim t)).trans (g.rightLim_eq t)
-
-private theorem baseline_unchanged (g : StieltjesFunction ℝ) (baseline : ℝ) :
-    (g + StieltjesFunction.const ℝ baseline).measure = g.measure := by
-  simp
-
-private theorem adapted_left {Ω : Type*} {m : MeasurableSpace Ω} (𝓕 : Filtration ℝ m)
-    (X : ℝ → Ω → ℝ) (hX : Adapted 𝓕 X) (hmono : ∀ ω, Monotone fun t => X t ω) :
-    Adapted 𝓕 (fun t ω => Function.leftLim (fun u => X u ω) t) := by
-  intro t
-  obtain ⟨seq, _, hbelow, hseq⟩ := exists_seq_strictMono_tendsto_nhdsWithin t
-  refine @measurable_of_tendsto_metrizable Ω ℝ (𝓕 t) _ _ _ _ (fun n => X (seq n)) _ ?_ ?_
-  · exact fun n => (hX (seq n)).mono (𝓕.mono (hbelow n).le) le_rfl
-  · rw [tendsto_pi_nhds]
-    exact fun ω => ((hmono ω).tendsto_leftLim t).comp hseq
-
-private theorem adapted_right {Ω : Type*} {m : MeasurableSpace Ω} (𝓕 : Filtration ℝ m)
-    [𝓕.IsRightContinuous] (X : ℝ → Ω → ℝ) (hX : Adapted 𝓕 X)
-    (hmono : ∀ ω, Monotone fun t => X t ω) :
-    Adapted 𝓕 (fun t ω => Function.rightLim (fun u => X u ω) t) := by
-  intro t
-  rw [← Filtration.IsRightContinuous.eq (𝓕 := 𝓕), 𝓕.rightCont_eq t, measurable_iff_comap_le]
-  refine le_iInf₂ fun u htu => measurable_iff_comap_le.mp ?_
-  obtain ⟨seq, _, hbetween, hseq⟩ := exists_seq_strictAnti_tendsto' htu
-  have hseq' : Tendsto seq atTop (𝓝[>] t) :=
-    tendsto_nhdsWithin_mono_right (range_subset_iff.2 fun n => (hbetween n).1)
-      (tendsto_nhdsWithin_range.2 hseq)
-  refine @measurable_of_tendsto_metrizable Ω ℝ (𝓕 u) _ _ _ _ (fun n => X (seq n)) _ ?_ ?_
-  · exact fun n => (hX (seq n)).mono (𝓕.mono (hbetween n).2.le) le_rfl
-  · rw [tendsto_pi_nhds]
-    exact fun ω => ((hmono ω).tendsto_rightLim t).comp hseq'
-
 private noncomputable def delayedRevelation : Filtration ℝ (⊤ : MeasurableSpace Bool) where
   seq t := if 0 < t then ⊤ else ⊥
   mono' := by
@@ -128,9 +71,46 @@ private theorem example_not_adapted :
 
 end MonotoneSingularControlProof
 
-theorem OMA.solution : type_of% @OMA.S_mo_492023.main :=
-  by
-  open MonotoneSingularControlProof in
-  exact ⟨from_left, from_right, baseline_unchanged, adapted_left, adapted_right,
-    ⟨delayedRevelation, delayedAction, example_adapted, example_mono, example_left,
-      example_not_adapted⟩⟩
+open MonotoneSingularControlProof in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_mo_492023.main := by
+  refine ⟨?_,?_,?_,?_,?_,delayedRevelation,delayedAction,example_adapted,
+    example_mono,example_left,example_not_adapted⟩
+  · intro f hf hleft
+    have hback : Function.leftLim (through f hf) = f := by
+      funext t
+      exact (leftLim_rightLim (hf.tendsto_leftLim t)).trans (hleft t).leftLim_eq
+    refine ⟨hback, ?_, ?_⟩
+    · intro s t hst
+      have hthrough : f s ≤ through f hf t := hf.le_rightLim hst
+      rw [StieltjesFunction.measure_Ico, StieltjesFunction.measure_Icc, hback]
+      exact ⟨ENNReal.toReal_ofReal (sub_nonneg.mpr (hf hst)),
+        ENNReal.toReal_ofReal (sub_nonneg.mpr hthrough)⟩
+    · intro s
+      rw [StieltjesFunction.measure_singleton, hback]
+      exact ENNReal.toReal_ofReal (sub_nonneg.mpr (hf.le_rightLim le_rfl))
+  · intro g
+    refine ⟨fun t => continuousWithinAt_leftLim_Iic (g.mono.tendsto_leftLim t), ?_⟩
+    ext t
+    exact (rightLim_leftLim (g.mono.tendsto_rightLim t)).trans (g.rightLim_eq t)
+  · intro g baseline
+    simp
+  · intro Ω m 𝓕 X hX hmono
+    intro t
+    obtain ⟨seq, _, hbelow, hseq⟩ := exists_seq_strictMono_tendsto_nhdsWithin t
+    refine @measurable_of_tendsto_metrizable Ω ℝ (𝓕 t) _ _ _ _ (fun n => X (seq n)) _ ?_ ?_
+    · exact fun n => (hX (seq n)).mono (𝓕.mono (hbelow n).le) le_rfl
+    · rw [tendsto_pi_nhds]
+      exact fun ω => ((hmono ω).tendsto_leftLim t).comp hseq
+  · intro Ω m 𝓕 _ X hX hmono
+    intro t
+    rw [← Filtration.IsRightContinuous.eq (𝓕 := 𝓕), 𝓕.rightCont_eq t, measurable_iff_comap_le]
+    refine le_iInf₂ fun u htu => measurable_iff_comap_le.mp ?_
+    obtain ⟨seq, _, hbetween, hseq⟩ := exists_seq_strictAnti_tendsto' htu
+    have hseq' : Tendsto seq atTop (𝓝[>] t) :=
+      tendsto_nhdsWithin_mono_right (range_subset_iff.2 fun n => (hbetween n).1)
+        (tendsto_nhdsWithin_range.2 hseq)
+    refine @measurable_of_tendsto_metrizable Ω ℝ (𝓕 u) _ _ _ _ (fun n => X (seq n)) _ ?_ ?_
+    · exact fun n => (hX (seq n)).mono (𝓕.mono (hbetween n).2.le) le_rfl
+    · rw [tendsto_pi_nhds]
+      exact fun ω => ((hmono ω).tendsto_rightLim t).comp hseq'

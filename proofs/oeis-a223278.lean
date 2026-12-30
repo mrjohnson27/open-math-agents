@@ -1,259 +1,139 @@
 import OMAStatements.S_oeis_a223278
 
-namespace OMA.S_oeis_a223278
-
-open PowerSeries Finset
+-- Adapted from the existing graph walk proof. Extend at the bottom
+-- and transfer the weight of that row to the preceding row.
+open OMA.S_oeis_a223278 Finset PowerSeries
 
 abbrev R := Fin 20 × Fin 20 × Fin 20 × Fin 20
 
-/-- Rows valid and consecutive rows compatible. -/
-def Valid {n : ℕ} (f : Fin n → R) : Prop :=
-  (∀ i, hrow (f i)) ∧ ∀ i j : Fin n, j.val = i.val + 1 → ok (f i) (f j)
+abbrev W {n : ℕ} (x : Fin (n+1) → R) :=
+  (∀ j, hrow (x j)) ∧ (∀ i : Fin n, ok (x i.castSucc) (x i.succ)) ∧ (x 0).1 = 0
 
-instance {n : ℕ} : DecidablePred (@Valid n) := fun f => by unfold Valid; infer_instance
+def count (n : ℕ) (f : R → ℕ) :=
+  ∑ x : Fin (n+1) → R, if W x then f (x (Fin.last n)) else 0
 
-def W (n : ℕ) (r : R) : ℕ :=
-  ∑ f : Fin n → R, if Valid (Fin.cons r f : Fin (n+1) → R) then 1 else 0
+lemma total (n : ℕ) : a (n+1) = count n 1 := by
+  rw [a,card_filter]
+  refine sum_congr rfl fun x _ => if_congr ?_ rfl rfl
+  have e : (∀ i j : Fin (n+1), j.val = i.val+1 → ok (x i) (x j)) ↔
+      ∀ i : Fin n, ok (x i.castSucc) (x i.succ) := by
+    refine ⟨fun h i => h _ _ rfl,fun h i j d => ?_⟩
+    let k : Fin n := ⟨i,by omega⟩
+    rw [show j = k.succ from Fin.ext d]
+    exact h k
+  exact and_congr_right' (and_congr e ⟨fun h => h 0 rfl,fun h j g => (show j=0 from Fin.ext g).symm ▸ h⟩)
 
-lemma valid_cons {n : ℕ} (x : R) (g : Fin (n+1) → R) :
-    Valid (Fin.cons x g : Fin (n+2) → R) ↔ hrow x ∧ ok x (g 0) ∧ Valid g := by
+-- Three neighboring faces per label, verified from the vertices.
+def N : Fin 20 → Finset (Fin 20)
+  | 0 => {1,2,5}
+  | 1 => {0,4,6}
+  | 2 => {0,3,8}
+  | 3 => {2,4,10}
+  | 4 => {1,3,12}
+  | 5 => {0,7,9}
+  | 6 => {1,7,14}
+  | 7 => {5,6,16}
+  | 8 => {2,9,11}
+  | 9 => {5,8,15}
+  | 10 => {3,11,13}
+  | 11 => {8,10,17}
+  | 12 => {4,13,14}
+  | 13 => {10,12,18}
+  | 14 => {6,12,19}
+  | 15 => {9,16,17}
+  | 16 => {7,15,19}
+  | 17 => {11,15,18}
+  | 18 => {13,17,19}
+  | _ => {14,16,18}
+
+set_option maxHeartbeats 4000000 in
+lemma memN : ∀ x y, y ∈ N x ↔ adj x y := by decide +kernel
+
+lemma fil (x) : N x = univ.filter (adj x) := by ext; simp [memN]
+
+def P (f : R → ℕ) (r : R) :=
+  ∑ a ∈ N r.2.1, ∑ b ∈ N a,
+    if b ∈ N r.1 ∧ b ∈ N r.2.2.1 then
+      ∑ c ∈ N b, if c ∈ N r.2.1 ∧ c ∈ N r.2.2.2 then
+        ∑ d ∈ N c, if d ∈ N r.2.2.1 then f (a,b,c,d) else 0
+      else 0
+    else 0
+
+lemma step (n : ℕ) (f) : count (n+1) f = count n (P f) := by
+  unfold count
+  rw [← (Fin.snocEquiv (fun _ => R)).sum_comp,Fintype.sum_prod_type,sum_comm]
+  refine sum_congr rfl fun x _ => ?_
+  have e (r : R) : W (Fin.snoc x r : Fin (n+2) → R) ↔ W x ∧ hrow r ∧ ok (x (Fin.last n)) r := by
+    simp only [W,Fin.forall_fin_succ' (n := n+1), Fin.forall_fin_succ' (n := n),
+      Fin.succ_castSucc,Fin.succ_last,Fin.snoc_last,Fin.snoc_castSucc,Fin.snoc_apply_zero]
+    tauto
+  simp only [Fin.snocEquiv, Equiv.coe_fn_mk, Fin.snoc_last]
+  by_cases h : W x
+  · simp only [e, iff_true_intro h, true_and, if_true, P, fil, sum_filter,
+      Fintype.sum_prod_type, mem_filter, mem_univ, hrow, ok, ite_sum_zero]
+    iterate 4 refine sum_congr rfl fun _ _ => ?_
+    simp only [← ite_and, and_assoc, and_comm, and_left_comm]
+  · simp only [e,h,false_and,if_false,sum_const_zero]
+
+lemma base (f) : count 0 f = ∑ b ∈ N 0, ∑ c ∈ N b, ∑ d ∈ N c, f (0,b,c,d) := by
+  unfold count
+  rw [← (Equiv.funUnique (Fin 1) R).symm.sum_comp]
+  simp only [fil,sum_filter,Fintype.sum_prod_type,ite_and,ite_sum_zero]
+  rw [sum_eq_single (0 : Fin 20)]
+  · simp [W,hrow,ite_and]
+  · intro x _ hx; simp [W,hx]
+  · simp
+
+-- Each return after two steps contributes six extra continuations.
+def deg (r : R) := 9 + (if r.1 = r.2.2.1 then 6 else 0) + (if r.2.1 = r.2.2.2 then 6 else 0)
+
+set_option maxHeartbeats 6000000 in
+lemma tab (r : R) (hr : hrow r) : P 1 r = deg r ∧ P deg r + 36 = 17 * deg r := by
+  have h : ∀ a, ∀ b ∈ N a, ∀ c ∈ N b, ∀ d ∈ N c,
+      P 1 (a,b,c,d) = deg (a,b,c,d) ∧ P deg (a,b,c,d)+36 = 17 * deg (a,b,c,d) := by decide +kernel
+  exact h _ _ ((memN _ _).mpr hr.1) _ ((memN _ _).mpr hr.2.1) _ ((memN _ _).mpr hr.2.2)
+
+lemma one (n : ℕ) : count (n+1) 1 = count n deg := by
+  rw [step]
+  refine sum_congr rfl fun x _ => ?_
+  split
+  · rename_i hx
+    exact (tab _ (hx.1 _)).1
+  · rfl
+
+lemma recA (k : ℕ) : a (k+3)+36*a (k+1) = 17*a (k+2) := by
+  simp only [total,one]
+  rw [step]
+  simp only [count,mul_sum,← sum_add_distrib]
+  refine sum_congr rfl fun x _ => ?_
+  split
+  · rename_i hx
+    exact (tab _ (hx.1 _)).2
+  · simp
+
+lemma v1 : a 1 = 27 := by simp only [total,base]; decide +kernel
+lemma v2 : a 2 = 351 := by simp only [total,one,base]; decide +kernel
+
+set_option maxHeartbeats 800000 in
+theorem OMA.solution : type_of% @OMA.S_oeis_a223278.main := by
   constructor
-  · rintro ⟨hr,h⟩
-    exact ⟨by simpa using hr 0,by simpa using h 0 1 (by simp),
-      fun i => by simpa using hr i.succ,
-      fun i j hij => by simpa using h i.succ j.succ (by simp [hij])⟩
-  · rintro ⟨xv,xg,h,k⟩
-    constructor
-    · rw [Fin.forall_fin_succ]
-      exact ⟨xv,h⟩
-    · intro i j e
-      cases i using Fin.cases <;> cases j using Fin.cases <;> simp at e ⊢
-      · simpa [e] using xg
-      · exact k _ _ e
-
-lemma a_succ (n : ℕ) : a (n+1) = ∑ r : R, if r.1 = 0 then W n r else 0 := by
-  rw [a,card_filter,← (Fin.consEquiv fun _ => R).sum_comp,Fintype.sum_prod_type]
-  refine sum_congr rfl fun r _ => ?_
-  by_cases h : r.1 = 0 <;> simp [W,Valid,Fin.consEquiv,h]
-
-lemma W_zero (r : R) : W 0 r = if hrow r then 1 else 0 := by
-  simp [W,Valid,Fin.forall_fin_succ]
-
-lemma W_succ (n : ℕ) (r : R) :
-    W (n+1) r = ∑ s : R, if hrow r ∧ ok r s then W n s else 0 := by
-  unfold W
-  rw [← (Fin.consEquiv fun _ => R).sum_comp,Fintype.sum_prod_type]
-  refine sum_congr rfl fun s _ => ?_
-  by_cases h : hrow r ∧ ok r s <;> simp [Fin.consEquiv,valid_cons,← and_assoc,h]
-
-def MASK : ℕ := 847302299628059881512209833736598988471232463773564974877329715162886529365716318232546312462895219986638180485889523750
-
-/-- Fast adjacency. -/
-def adjB (x y : Fin 20) : Bool := Nat.testBit MASK (20 * x.val + y.val)
-
-set_option maxHeartbeats 4000000 in
-lemma adj_iff : ∀ x y : Fin 20, adj x y ↔ adjB x y = true := by
-  decide +kernel
-
-/-- Fast row test. -/
-def hrowB (r : R) : Bool := adjB r.1 r.2.1 && (adjB r.2.1 r.2.2.1 && (adjB r.2.2.1 r.2.2.2))
-
-/-- Fast compatibility test. -/
-def okB (r s : R) : Bool :=
-  adjB r.1 s.2.1 && (adjB r.2.1 s.2.2.1 && (adjB r.2.2.1 s.2.2.2 && (adjB r.2.1 s.1 && (adjB r.2.2.1 s.2.1 && (adjB r.2.2.2 s.2.2.1)))))
-
-lemma hrow_iff (r : R) : hrow r ↔ hrowB r = true := by
-  simp only [hrow, hrowB, adj_iff, Bool.and_eq_true]
-
-lemma ok_iff (r s : R) : ok r s ↔ okB r s = true := by
-  simp only [ok, okB, adj_iff, Bool.and_eq_true]
-
-lemma W_invalid (n : ℕ) (r : R) (h : hrowB r = false) : W n r = 0 := by
-  cases n with
-  | zero => simp [W_zero,hrow_iff,h]
-  | succ n => simp [W_succ,hrow_iff,h]
-
-lemma W_zeroB (r : R) : W 0 r = if hrowB r = true then 1 else 0 := by
-  simp [W_zero,hrow_iff]
-
-def N (c : Fin 20) : Finset (Fin 20) := univ.filter (fun y => adjB c y = true)
-
-lemma sum_N (c : Fin 20) (F : Fin 20 → ℕ) :
-    ∑ y ∈ N c, F y = ∑ y : Fin 20, if adjB c y = true then F y else 0 :=
-  Finset.sum_filter _ _
-
-/-- The sum of g over the valid rows allowed below r, enumerated entry by entry: each entry runs
-over the neighbors of the entry before it (the first over the neighbors of an entry of r), and
-the other conditions on it are tested. -/
-def succSum (r : R) (g : R → ℕ) : ℕ :=
-  ∑ x ∈ N r.2.1, ∑ y ∈ N x, (if (adjB r.1 y && (adjB r.2.2.1 y)) = true then ∑ z ∈ N y, (if (adjB r.2.1 z && (adjB r.2.2.2 z)) = true then ∑ u ∈ N z, (if adjB r.2.2.1 u = true then g (x, y, z, u) else 0) else 0) else 0)
-
-lemma cond_split (r : R) (x y z u : Fin 20) :
-    (okB r (x, y, z, u) && hrowB (x, y, z, u)) = (adjB r.2.1 x && ((adjB x y && (adjB r.1 y && (adjB r.2.2.1 y))) && ((adjB y z && (adjB r.2.1 z && (adjB r.2.2.2 z))) && ((adjB z u && (adjB r.2.2.1 u)))))) := by
-  simp [okB, hrowB, Bool.and_assoc, Bool.and_left_comm, Bool.and_comm]
-
-lemma succ_eq (r : R) (hr : hrowB r = true) (g : R → ℕ)
-    (hg : ∀ s, hrowB s = false → g s = 0) :
-    (∑ s : R, if hrow r ∧ ok r s then g s else 0) = succSum r g := by
-  have e1 : ∀ s : R, (if hrow r ∧ ok r s then g s else 0) =
-      if (okB r s && hrowB s) = true then g s else 0 := by
-    intro s
-    by_cases hs : hrowB s = true
-    · simp [hrow_iff, ok_iff, hr, hs]
-    · have h0 : g s = 0 := hg s (by simpa using hs)
-      simp [h0]
-  rw [Finset.sum_congr rfl (fun s _ => e1 s)]
-  simp only [Fintype.sum_prod_type, cond_split, succSum, sum_N]
-  simp only [Bool.and_eq_true, ite_and, Finset.sum_ite_irrel, Finset.sum_const_zero]
-
-/-- The number of rows allowed below a row: 0 for an invalid row, otherwise 9, plus 6 for each j with x(i,j) = x(i,j+2). -/
-def dtab (r : R) : ℕ :=
-  if hrowB r = true then 9 + (if r.1 = r.2.2.1 then 6 else 0) + (if r.2.1 = r.2.2.2 then 6 else 0) else 0
-
-set_option maxHeartbeats 4000000 in
-lemma one_check : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true → ∀ u : Fin 20, adjB z u = true →
-    succSum (x, y, z, u) (fun s => if hrowB s = true then 1 else 0) = dtab (x, y, z, u) := by
-  decide +kernel
-
-set_option maxHeartbeats 4000000 in
-lemma base_check : ∀ x y : Fin 20, adjB x y = true → ∀ z : Fin 20, adjB y z = true → ∀ u : Fin 20, adjB z u = true →
-    succSum (x, y, z, u) dtab + 36 = 17 * dtab (x, y, z, u) := by
-  decide +kernel
-
-lemma W_zero_fun : W 0 = fun s => if hrowB s = true then 1 else 0 := funext W_zeroB
-
-lemma W_one (r : R) : W 1 r = dtab r := by
-  by_cases hr : hrowB r = true
-  · rw [W_succ, succ_eq r hr (W 0) (W_invalid 0), W_zero_fun]
-    obtain ⟨x, y, z, u⟩ := r
-    have h := hr
-    simp only [hrowB, Bool.and_eq_true] at h
-    exact one_check x y h.1 z h.2.1 u h.2.2
-  · have hf : hrowB r = false := by simpa using hr
-    rw [W_invalid 1 r hf]
-    simp [dtab, hf]
-
-lemma W_one_fun : W 1 = dtab := funext W_one
-
-lemma W_rec (n : ℕ) (r : R) :
-    W (n + 2) r + 36 * W n r = 17 * W (n + 1) r := by
-  induction n generalizing r with
-  | zero =>
-    by_cases hr : hrowB r = true
-    · rw [show 0 + 2 = 1 + 1 from rfl, W_succ 1 r, succ_eq r hr (W 1) (W_invalid 1),
-        show 0 + 1 = 1 from rfl, W_one_fun, W_zeroB, if_pos hr]
-      obtain ⟨x, y, z, u⟩ := r
-      have h := hr
-      simp only [hrowB, Bool.and_eq_true] at h
-      simpa using base_check x y h.1 z h.2.1 u h.2.2
-    · have hf : hrowB r = false := by simpa using hr
-      rw [W_invalid _ r hf, W_invalid _ r hf, W_invalid _ r hf]
-  | succ n ih =>
-    rw [W_succ (n + 2), W_succ (n + 1), W_succ n]
-    rw [Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl (fun s _ => ?_)
-    split_ifs
-    · exact ih s
-    · simp
-
-lemma a_rec (n : ℕ) : a (n + 3) + 36 * a (n + 1) = 17 * a (n + 2) := by
-  rw [a_succ, a_succ, a_succ, Finset.mul_sum, Finset.mul_sum, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun r _ => ?_)
-  split_ifs
-  · exact W_rec n r
-  · simp
-
-lemma a_succ0 (n : ℕ) : a (n + 1) = ∑ t : Fin 20 × Fin 20 × Fin 20, W n (0, t) := by
-  rw [a_succ, Fintype.sum_prod_type, Finset.sum_eq_single (0 : Fin 20)]
-  · simp
-  · intro b _ hb
-    exact Finset.sum_eq_zero (fun t _ => by simp [hb])
-  · intro h
-    exact absurd (Finset.mem_univ _) h
-
-set_option maxHeartbeats 4000000 in
-lemma a_one : a 1 = 27 := by
-  rw [a_succ0]
-  simp only [W_zeroB]
-  decide +kernel
-
-set_option maxHeartbeats 4000000 in
-lemma a_two : a 2 = 351 := by
-  rw [a_succ0]
-  simp only [W_one]
-  decide +kernel
-
-/-- Barker's g.f.: Sum_{n >= 1} a(n) x^n = 27x(1 - 4x)/(1 - 17x + 36x^2). -/
-theorem gf : PowerSeries.mk (fun n => if n = 0 then (0 : ℚ) else (a n : ℚ)) *
-    (1 - 17 * X + 36 * X ^ 2) = 27 * X * (1 - 4 * X) := by
-  ext (_|_|_|n) <;>
-    simp [a_one,a_two,pow_succ,mul_add,mul_sub,
-      ← mul_assoc,coeff_succ_mul_X,coeff_X,coeff_mul_C,← map_ofNat (C : ℚ →+* _)] <;>
-    try norm_num
-  have hq : ((a (n + 3) : ℕ) : ℚ) + 36 * a (n + 1) = 17 * a (n + 2) := by exact_mod_cast a_rec n
-  linear_combination hq
-
-/-- The bracket of Barker's closed form. -/
-noncomputable def Gf (n : ℕ) : ℝ := (17 - Real.sqrt 145) ^ n * (-1 + Real.sqrt 145) + (1 + Real.sqrt 145) * (17 + Real.sqrt 145) ^ n
-
-lemma Gf_rec (n : ℕ) : Gf (n + 2) = 34 * Gf (n + 1) - 144 * Gf n := by
-  have s2 : Real.sqrt 145 ^ 2 = 145 := Real.sq_sqrt (by norm_num)
-  unfold Gf
-  have h1 : (17 - Real.sqrt 145) ^ 2 = 34 * (17 - Real.sqrt 145) - 144 := by
-    linear_combination 1 * s2
-  have h2 : (17 + Real.sqrt 145) ^ 2 = 34 * (17 + Real.sqrt 145) - 144 := by
-    linear_combination 1 * s2
-  simp only [pow_add,h1,h2]
-  ring
-
-lemma Gf_zero : Gf 0 = 2 * Real.sqrt 145 := by
-  unfold Gf
-  ring
-
-lemma Gf_one : Gf 1 = 36 * Real.sqrt 145 := by
-  unfold Gf
-  ring
-
-lemma Gf_two : Gf 2 = 936 * Real.sqrt 145 := by
-  rw [show Gf 2 = Gf (0 + 2) from rfl, Gf_rec, show Gf (0 + 1) = Gf 1 from rfl, Gf_one, Gf_zero]
-  ring
-
-/-- Barker's closed form, for n >= 1. -/
-theorem closed_form : ∀ n : ℕ, 1 ≤ n → (a n : ℝ) =
-      (3 * 2 ^ (-1 - (n : ℤ)) *
-        ((17 - Real.sqrt 145) ^ n * (-1 + Real.sqrt 145) +
-          (1 + Real.sqrt 145) * (17 + Real.sqrt 145) ^ n)) / Real.sqrt 145 := by
-  have key : ∀ k, (a (k + 1) : ℝ) * 2 ^ (k + 2) * Real.sqrt 145 = 3 * Gf (k + 1) ∧
-      (a (k + 2) : ℝ) * 2 ^ (k + 3) * Real.sqrt 145 = 3 * Gf (k + 2) := by
-    intro k
-    induction k with
-    | zero =>
-      refine ⟨?_, ?_⟩
-      · rw [a_one, Gf_one]; push_cast; ring
-      · rw [a_two, Gf_two]; push_cast; ring
-    | succ k ih =>
-      refine ⟨ih.2, ?_⟩
-      have hr : ((a (k + 3) : ℕ) : ℝ) + 36 * a (k + 1) = 17 * a (k + 2) := by
-        exact_mod_cast a_rec k
-      have hg := Gf_rec (k + 1)
-      rw [show k + 1 + 2 = k + 3 by omega, show k + 1 + 1 = k + 2 by omega] at hg
-      show (a (k + 3) : ℝ) * 2 ^ (k + 4) * Real.sqrt 145 = 3 * Gf (k + 3)
-      linear_combination (2 ^ (k + 4) * Real.sqrt 145) * hr + 34 * ih.2 - 144 * ih.1 - 3 * hg
-  intro n hn
-  obtain ⟨k, rfl⟩ : ∃ k, n = k + 1 := ⟨n - 1, by omega⟩
-  have hk := (key k).1
-  have hz : (2 : ℝ) ^ (-1 - ((k + 1 : ℕ) : ℤ)) = 1 / 2 ^ (k + 2) := by
-    rw [show -1 - ((k + 1 : ℕ) : ℤ) = -((k + 2 : ℕ) : ℤ) by push_cast; ring, zpow_neg,
-      zpow_natCast, one_div]
-  have ha : (a (k + 1) : ℝ) = 3 * Gf (k + 1) / (2 ^ (k + 2) * Real.sqrt 145) := by
-    rw [eq_div_iff (by positivity)]
-    linear_combination hk
-  show (a (k + 1) : ℝ) = (3 * 2 ^ (-1 - ((k + 1 : ℕ) : ℤ)) * Gf (k + 1)) / Real.sqrt 145
-  rw [ha, hz]
-  ring
-
-end OMA.S_oeis_a223278
-
-open OMA.S_oeis_a223278 in
-theorem OMA.solution : type_of% @OMA.S_oeis_a223278.main :=
-  ⟨gf, closed_form⟩
+  · ring_nf
+    ext (_|_|_|n) <;>
+      simp [← map_ofNat C,coeff_mul_X_pow',coeff_X_pow,coeff_X,v1,v2] <;> try norm_num
+    have e := congrArg (Nat.cast : ℕ → ℚ) (recA n)
+    push_cast at e
+    linarith
+  · rintro (_|n) h
+    · omega
+    clear h
+    have hs : Real.sqrt 145 ^ 2 = 145 := Real.sq_sqrt (by norm_num)
+    rw [show -1 - ((n+1:ℕ):ℤ) = -((n+2:ℕ):ℤ) by omega, zpow_neg, zpow_natCast]
+    field_simp
+    induction n using Nat.twoStepInduction with
+    | zero => rw [v1]; push_cast; grind
+    | one => rw [v2]; push_cast; grind
+    | more n h j =>
+      have e := congrArg (Nat.cast : ℕ → ℝ) (recA n)
+      push_cast at e
+      simp only [Nat.add_assoc,Nat.reduceAdd,pow_add] at h j ⊢
+      grind

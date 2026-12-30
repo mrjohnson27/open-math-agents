@@ -1,32 +1,30 @@
 import OMAStatements.S_oeis_a291499
-import Mathlib
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/f06a314cb0942d2b62382c4eab8e85e2e1ad24b5/proofs/oeis-a291499.lean (via LTS Wiki)
+-- Reuse the divisor minimum from the cited proof. Shift coefficients
+-- twice, separating the finite prefix from the linear tail.
 open PowerSeries OMA.S_oeis_a291499
 
-theorem Q (h d : ℕ) (hh : 0 < h := by omega) (hd : h ≤ d := by omega) : ⌈(h : ℚ) / d⌉ = 1 :=
-  Int.ceil_eq_iff.2 ⟨by simp [div_pos_iff]; omega, div_le_one_of_le₀ (by norm_cast) (by positivity)⟩
-
-theorem L (n d : ℕ) (hd : 5 < d) : val n 1 5 d = -3 * d := by
-  rw [val, Q 1 d, Q 5 d]
+theorem V (n d : ℕ) (hd : 5 < d) : val n 1 5 d = -3 * d := by
+  have (h : ℕ) (_ : 0 < h) (_ : h ≤ d) : ⌈(h : ℚ) / d⌉ = 1 :=
+    Int.ceil_eq_iff.2 ⟨by simp; positivity, div_le_one_of_le₀ (by norm_cast) (by positivity)⟩
+  rw [val, this 1, this 5] <;> try omega
   simp [delta]
   omega
 
-theorem A (n : ℕ) : a n = if n = 0 then 0 else min (-19) (-3 * (n : ℤ)) := by
-  by_cases h : n < 7
-  · interval_cases n <;> decide +kernel
-  rw [if_neg (by omega)]
+theorem A (n : ℕ) (hn : 7 ≤ n) : a n = -3 * n := by
   unfold a uhat
-  refine le_antisymm ((Finset.fold_min_le _).2 (.inr ⟨n, by simp; omega, by rw [L n n (by omega)]; omega⟩)) ((Finset.le_fold_min _).2 ⟨by omega, fun d hd => ?_⟩)
+  refine le_antisymm ((Finset.fold_min_le _).2 (.inr ⟨n, by simp; omega, (V n n (by omega)).le⟩))
+    ((Finset.le_fold_min _).2 ⟨by omega, fun d hd => ?_⟩)
   have := Nat.divisor_le hd
-  have := Nat.pos_of_mem_divisors hd
   by_cases h : 5 < d
-  · rw [L n d h]; omega
-  · interval_cases d <;> norm_num [val, delta]
+  · rw [V n d h]; omega
+  · have := Nat.pos_of_mem_divisors hd
+    interval_cases d <;> norm_num [val, delta] <;> omega
 
 theorem OMA.solution : type_of% @OMA.S_oeis_a291499.main := by
-  refine ⟨fun n hn => by simp [A]; omega, ?_⟩
-  rw [show ∀ f : ℤ⟦X⟧, f * (X-1)^2 = f * X^2 - C 2 * (f * X^1) + f by intro; simp; ring,
-    show (X * (-X ^ 7 - 2 * X ^ 6 + 19 * X - 19) : ℤ⟦X⟧) = -X^8 - C 2 * X^7 + C 19 * X^2 - C 19 * X^1 by simp; ring]
-  ext n
-  simp only [map_add, map_sub, map_neg, coeff_C, coeff_C_mul, coeff_X_pow, coeff_mul_X_pow', coeff_mk, A]
-  split_ifs <;> omega
+  refine ⟨fun n hn => by rw [A, A, A] <;> omega, .trans ?_ (show -X^8 - 2 • X^7 + 19 • (X^2 - X^1) = _ by ring)⟩
+  rw [sq, ← mul_assoc]
+  ext (_|_|_|_|_|_|_|_|_|n) <;>
+    simp only [map_add,map_sub,map_neg,map_nsmul,coeff_X_pow] <;> simp [mul_sub] <;>
+    first | decide +kernel | simp (disch := omega) [A] <;> omega

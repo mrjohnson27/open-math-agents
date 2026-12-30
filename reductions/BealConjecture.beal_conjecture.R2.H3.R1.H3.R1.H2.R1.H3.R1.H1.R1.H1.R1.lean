@@ -1,0 +1,29 @@
+import OMAReductions.R_BealConjecture_beal_conjecture_R2_H3_R1_H3_R1_H2_R1_H3_R1_H1_R1
+
+/-!
+Bisect H1 at v = 75.
+-/
+
+namespace OMA.R_BealConjecture_beal_conjecture_R2_H3_R1_H3_R1_H2_R1_H3_R1_H1_R1_H1_R1
+
+def H1 : Prop :=
+  ∀ v a b : ℕ, v ≤ 75 → 0 < v → 0 < a → 29 ≤ b →
+    v.Coprime a → a.Coprime b → v.Coprime b → ¬ 7 ∣ a → ¬ 7 ∣ b →
+    b % 14 = 1 →
+    (∀ q : ℕ, q.Prime → q ∣ b → q % 14 = 1) →
+    (v + a ^ 3) ^ 7 ≠ v ^ 7 + (a * b) ^ 3
+
+def H2 : Prop :=
+  ∀ v a b : ℕ, 75 < v → v ≤ 150 → 0 < v → 0 < a → 29 ≤ b →
+    v.Coprime a → a.Coprime b → v.Coprime b → ¬ 7 ∣ a → ¬ 7 ∣ b →
+    b % 14 = 1 →
+    (∀ q : ℕ, q.Prime → q ∣ b → q % 14 = 1) →
+    (v + a ^ 3) ^ 7 ≠ v ^ 7 + (a * b) ^ 3
+
+theorem main : H1 → H2 → OMA.R_BealConjecture_beal_conjecture_R2_H3_R1_H3_R1_H2_R1_H3_R1_H1_R1.H1 := by
+  intro h1 h2 v a b hhi
+  by_cases h : v ≤ 75
+  · exact h1 v a b h
+  · exact h2 v a b (Nat.lt_of_not_ge h) hhi
+
+end OMA.R_BealConjecture_beal_conjecture_R2_H3_R1_H3_R1_H2_R1_H3_R1_H1_R1_H1_R1

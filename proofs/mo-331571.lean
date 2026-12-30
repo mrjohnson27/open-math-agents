@@ -170,32 +170,13 @@ theorem cylinder_domain (x : Space n) {r : ℝ} (hr : 0 < r) :
   unfold cylinder closedCylinder
   rw [closure_prod_eq,closure_ball x hr.ne',closure_Ioo (by norm_num : (-1:ℝ) ≠ 1)]
 
-theorem full :
-    ∀ {n : ℕ} (D : Set (Space n)) (a : Space n → Fin n → Fin n → ℝ)
-    (b : Space n → Fin n → ℝ) (c : Space n → ℝ),
-    (∀ x : Space n, ∀ r > (0:ℝ), IsOpen (cylinder x r) ∧ IsPreconnected (cylinder x r) ∧
-      closure (cylinder x r) = closedCylinder x r) ∧
-    (∀ (x : Space n) (lo : ℝ), 0 < lo →
-      (∀ v : Space n, lo*(∑ i, (v i)^2) ≤ ∑ i, ∑ j, a x i j * v i * v j) →
-      0 < min lo 1 ∧ ∀ (v : Space n) (s : ℝ),
-      min lo 1*((∑ i, (v i)^2)+s^2) ≤ (∑ i, ∑ j, a x i j * v i * v j)+s^2) ∧
-    (∀ (u : Space n → ℝ) (M : ℝ) (x : Space n) (t : ℝ),
-      cylinderOperator a b c (lift u M) (x,t) = Real.exp t * (operator a b c u x - c x*M)) ∧
-    (IsOpen D → IsPreconnected D → smoller D a b c → (∀ x ∈ D, c x ≤ 0) →
-      ∀ u : Space n → ℝ, ContDiffOn ℝ 2 u D → (∀ x ∈ D, 0 ≤ operator a b c u x) →
-      ∀ p ∈ D, 0 ≤ u p → (∀ x ∈ D, u x ≤ u p) → ∀ x ∈ D, u x = u p) ∧
-    (IsOpen D → IsPreconnected D → IsCompact (closure D) →
-      smoller D (fun _ i j => if i=j then 1 else 0) (fun _ _ => 0) (fun _ => -2) →
-      ∀ u : Space n → ℝ, ContDiffOn ℝ 2 u D → ContinuousOn u (closure D) →
-      (∀ y ∈ frontier D, u y = 0) → (∀ y ∈ D, laplace u y - 2*u y = Real.exp (u y)) →
-      ∀ x ∈ D, u x < 0) := by
-  intro n D a b c
-  exact ⟨fun x _ hr => cylinder_domain x hr, fun x _ hlo ha => cylinder_elliptic (a x) hlo ha,
-    cylinder_lift a b c, fun hD hconn hs hc _ hu hL _ hp hp0 hm => han_lin hD hconn hs hu hc hL hp hp0 hm,
-    fun hD hconn hcompact hs _ hu hcont hbd hpde => strictly_negative hD hconn hcompact hu hcont hbd hs hpde⟩
 end
 
 end OMA.S_mo_331571
 
+open OMA.S_mo_331571 in
 theorem OMA.solution : type_of% @OMA.S_mo_331571.main := by
-  exact OMA.S_mo_331571.full
+  intro n D a b c
+  exact ⟨fun x _ hr => cylinder_domain x hr, fun x _ hlo ha => cylinder_elliptic (a x) hlo ha,
+    cylinder_lift a b c, fun hD hconn hs hc _ hu hL _ hp hp0 hm => han_lin hD hconn hs hu hc hL hp hp0 hm,
+    fun hD hconn hcompact hs _ hu hcont hbd hpde => strictly_negative hD hconn hcompact hu hcont hbd hs hpde⟩

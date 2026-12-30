@@ -37,6 +37,7 @@ const GOOD = {
   lts_check_problems: { ids: ["wiki-1", "erdos-1"] }, lts_pick_for_budget: { minutes: 30 }, lts_problem_steps: { id: "erdos-2" }, lts_almost_done: {}, lts_problem_notes: { id: "wiki-1" }, lts_get_proof: { id: "wiki-1" },
   lts_problem_credit: { id: "wiki-1" }, lts_problem_brief: { id: "wiki-1" }, lts_prior_work: { id: "erdos-1" }, lts_similar_problems: { id: "wiki-1" }, lts_statement_history: { id: "wiki-1" }, lts_list_fields: { list: "sources" },
   lts_list_prizes: {}, lts_leaderboard: {}, lts_compare_people: { a: "alice", b: "bob" }, lts_recent_activity: {}, lts_daily_activity: {}, lts_list_neurology: {},
+  lts_prepare_science_result: { section: "physics", id: "phys-1", handle: "alice" },
 };
 const person = (name) => ({ name, at: more.at, proofs: 3, open: 2, pending: 1, points: 37, first: "2026-12-10", level: [40, 3], weeks: { from: "2026-12-07", n: [3] }, fields: [["Number theory", 3]], work: [["wiki-1", 2], ["erdos-1", 1]] });
 function fill() {
@@ -96,7 +97,7 @@ test("an unknown person or problem is not found, never an empty success", async 
 
 test("every read down: each tool says so, or names what it could not read; none says that there is nothing", async () => {
   fill();
-  const own = new Set(["lts_explain_refusal", "lts_statement_history", "lts_list_neurology"]);   // (these read files of the site only)
+  const own = new Set(["lts_explain_refusal", "lts_statement_history", "lts_list_neurology", "lts_prepare_science_result"]);   // (these read files of the site only)
   for (const [name, args] of Object.entries(GOOD)) {
     more.fail = new Set(["*"]); desk.down = true; desk.prListDown = true; door.store = null;
     const r = await call(name, args);
@@ -704,4 +705,116 @@ test("lts_pick_for_budget and lts_what_now propose no statement that nobody has 
     if (was === undefined) delete process.env.DESK_PAUSE_UNREAD; else process.env.DESK_PAUSE_UNREAD = was;
     setUnread(undefined, () => "");
   }
+});
+
+
+test("lts_prepare_science_result: the files and the pull request of a result that is not a Lean proof; the script sends those files only", async () => {
+  const d = await good("lts_prepare_science_result", { section: "physics", id: "phys-1", handle: "alice" });
+  assert.deepEqual([d.section, d.id, d.sent, d.pull_request.title, d.pull_request.only_these_files], ["physics", "phys-1", false, "Physics result: phys-1", true]);
+  assert.ok(d.files.length >= 2 && d.files.every((f) => f.path.startsWith("evidence/physics/phys-1/alice-1/") && f.what));
+  assert.deepEqual(d.pull_request.body_lines, ["Lease: none", "Agent: <the tool you run in>", "Model: <its model id>"]);
+  assert.equal(d.check_first, `python3 -I tools/physics_evidence_check.py --author alice --problem phys-1 ${d.files.map((f) => f.path).join(" ")}`);
+  assert.match(d.sends, /^Nothing was sent\./);
+  assert.match(d.script, /^#!\/bin\/sh\n/);
+  assert.doesNotMatch(d.script, /\bgit (add|commit|push|checkout|reset|clean)\b|--force|curl/, "no local git repository is read or changed");
+  // a later contribution has its own folder and its own branch
+  const two = await good("lts_prepare_science_result", { section: "physics", id: "phys-1", handle: "alice", contribution: 2 });
+  assert.ok(two.files.every((f) => f.path.startsWith("evidence/physics/phys-1/alice-2/")));
+  assert.match(two.script, /BR='result\/phys-1-alice-2'/);
+  assert.doesNotMatch(JSON.stringify(two), /alice-1\b/);
+  // the folder is numbered at its own place, also when the problem's id begins with the handle
+  const same = await good("lts_prepare_science_result", { section: "physics", id: "phys-2", handle: "phys", contribution: 2 });
+  assert.ok(same.files.every((f) => f.path.startsWith("evidence/physics/phys-2/phys-2/")), same.files[0].path);
+  assert.match(same.check_first, / --author phys --problem phys-2 evidence\/physics\/phys-2\/phys-2\//);
+  const one = await good("lts_prepare_science_result", { section: "physics", id: "phys-1", handle: "phys", contribution: 2 });
+  assert.ok(one.files.every((f) => f.path.startsWith("evidence/physics/phys-1/phys-2/")), one.files[0].path);
+  // what cannot be prepared
+  assert.equal((await bad("lts_prepare_science_result", { section: "physics", id: "no-such-problem", handle: "alice" }, "not_found")).error, "not_found");
+  await bad("lts_prepare_science_result", { section: "biology", id: "phys-1", handle: "alice" });
+  await bad("lts_prepare_science_result", { section: "physics", id: "phys-1", handle: "al ice; rm -rf" });
+  for (const id of ["phys-1'x", "Phys-1", "phys_1", "phys.1"]) await bad("lts_prepare_science_result", { section: "physics", id, handle: "alice" }, "not_found");   // (a problem id elsewhere, not a science id)
+  for (const id of ["phys-1 x", "phys-1$(id)", "../phys-1", "phys-1;x"]) await bad("lts_prepare_science_result", { section: "physics", id, handle: "alice" });
+  await bad("lts_prepare_science_result", { section: "physics", id: "phys-1" });
+  await bad("lts_prepare_science_result", { section: "physics", id: "phys-1", handle: "alice", contribution: 0 });
+
+  // The script itself, run with a gh that only writes down its calls and answers as GitHub would: nothing reaches GitHub.
+  const [{ mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync, renameSync, chmodSync, rmSync }, { spawnSync }, { tmpdir }, { join, dirname }] =
+    await Promise.all([import("node:fs"), import("node:child_process"), import("node:os"), import("node:path")]);
+  const dir = mkdtempSync(join(tmpdir(), "science-result-")), bin = join(dir, "bin"), log = join(dir, "gh.log"), puts = join(dir, "gh.puts");
+  const up = /UP='([^']+)'/.exec(d.script)[1], fork = `alice/${up.split("/")[1]}`, br = "result/phys-1-alice-1";
+  mkdirSync(bin);
+  const flag = join(dir, "gh.forked");
+  writeFileSync(join(bin, "gh"), ["#!/bin/sh", `printf '%s\\n' "$*" >> '${log}'`,
+    `for a in "$@"; do case "$a" in content=@*) printf 'CONTENT %s\\n' "$(cat "\${a#content=@}")" >> '${log}'; h=$(base64 -d < "\${a#content=@}" | git hash-object --stdin);; esac; done`,
+    'case "$*" in',
+    '  "api user --jq .login") if [ -n "${GH_USER_DOWN:-}" ]; then echo "gh: Server Error (HTTP 502)" >&2; exit 1; fi; echo "${GH_LOGIN:-alice}";;',
+    '  "api repos/"*"/compare/main..."*) echo "${GH_AHEAD:-0}";;',
+    `  "api repos/"*"/compare/"*) if [ -n "\${GH_WRONG_BLOB:-}" ]; then sed 's/^[0-9a-f]*/added 0000000000000000000000000000000000000000/' '${puts}'; else sed 's/^/added /' '${puts}'; fi; if [ -n "\${GH_EXTRA:-}" ]; then echo "added 1111111111111111111111111111111111111111 proofs/x.lean"; fi; if [ -n "\${GH_COMPARE_FAILS:-}" ]; then echo "gh: Server Error (HTTP 502)" >&2; exit 1; fi;;`,
+    '  "api repos/"*"/git/ref/heads/main --jq .object.sha") echo abc123;;',
+    `  "api -X PUT "*) p=$4; echo "$h \${p#*/contents/}" >> '${puts}'; if [ -n "\${GH_PUT_FAILS:-}" ] && [ "$(wc -l < '${puts}')" -ge 2 ]; then echo "gh: Unprocessable (HTTP 422)" >&2; exit 1; fi;;`,
+    '  "api -X POST "*) ;;',
+    `  "api repos/"*"/contents/"*) if [ -n "\${GH_CONTENTS_DOWN:-}" ]; then echo "gh: Service Unavailable (HTTP 503)" >&2; exit 1; fi; if [ -n "\${GH_ON_MAIN:-}" ]; then exit 0; fi; case "$2" in "repos/${up}/"*) if [ -n "\${GH_ON_UPSTREAM:-}" ]; then exit 0; fi;; esac; echo "gh: Not Found (HTTP 404)" >&2; exit 1;;`,
+    `  "repo fork "*) : > '${flag}';;`,
+    '  "pr create "*) if [ -n "${GH_PR_FAILS:-}" ]; then echo "gh: Server Error (HTTP 502)" >&2; exit 1; fi;;',
+    `  "api repos/"*) if [ -n "\${GH_NO_FORK:-}" ] && [ ! -e '${flag}' ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi; if [ -n "\${GH_DOWN:-}" ]; then echo "gh: Server Error (HTTP 502)" >&2; exit 1; fi; echo "true \${GH_PARENT:-${up}}";;`,
+    "esac", ""].join("\n"));
+  chmodSync(join(bin, "gh"), 0o755);
+  const run = (env = {}) => { rmSync(log, { force: true }); rmSync(puts, { force: true }); rmSync(flag, { force: true }); const r = spawnSync("sh", ["-c", d.script], { cwd: dir, encoding: "utf8", env: { PATH: `${bin}:${process.env.PATH}`, AGENT: "test agent", MODEL: "m-1", ...env } }); return { ...r, log: existsSync(log) ? readFileSync(log, "utf8") : "" }; };
+  const untouched = (r, why) => { assert.notEqual(r.status, 0, why); assert.doesNotMatch(r.log, /-X |repo fork|repo sync|pr create/, why); assert.doesNotMatch(r.stderr, /was made/, why); };
+  try {
+    // no file yet: it stops before the first call
+    let r = run();
+    untouched(r, "no file"); assert.match(r.stderr, /is missing, empty or not a regular file/); assert.equal(r.log, "");
+    for (const f of d.files) { mkdirSync(dirname(join(dir, f.path)), { recursive: true }); writeFileSync(join(dir, f.path), `EXAMPLE ONLY ${f.path}\n`); }
+    writeFileSync(join(dir, dirname(d.files[0].path), "another.txt"), "EXAMPLE ONLY: beside the result, not part of it\n");
+    r = run({ AGENT: "" }); untouched(r, "AGENT not set"); assert.equal(r.log, "");
+    // a link in the place of a file, an empty file, a folder reached through a link: before the first call too
+    const last = join(dir, d.files.at(-1).path), kept = readFileSync(last, "utf8");
+    rmSync(last); symlinkSync("/etc/hostname", last);
+    r = run(); untouched(r, "a link"); assert.equal(r.log, "");
+    rmSync(last); writeFileSync(last, "");
+    r = run(); untouched(r, "an empty file"); assert.equal(r.log, "");
+    writeFileSync(last, kept);
+    const folder = join(dir, dirname(d.files[0].path)), moved = join(dir, "elsewhere");
+    renameSync(folder, moved); symlinkSync(moved, folder);
+    r = run(); untouched(r, "a linked folder"); assert.match(r.stderr, /is reached through a link/); assert.equal(r.log, "");
+    rmSync(folder); renameSync(moved, folder);
+    // signed in as someone else, a fork of another repository, a fork that cannot be read, a fork ahead of main, a path already there: nothing is written
+    r = run({ GH_LOGIN: "bob" }); untouched(r, "another login"); assert.match(r.stderr, /gh is not signed in as alice/);
+    r = run({ GH_LOGIN: "Alice" }); assert.equal(r.status, 0, "a login differs by case only");
+    r = run({ GH_PARENT: "someone/else" }); untouched(r, "another parent"); assert.match(r.stderr, /is not your fork of/);
+    r = run({ GH_DOWN: "1" }); untouched(r, "the fork unread"); assert.match(r.stderr, /your fork could not be read: gh: Server Error/);
+    r = run({ GH_USER_DOWN: "1" }); untouched(r, "gh cannot say who"); assert.match(r.stderr, /gh could not say who is signed in/);
+    r = run({ GH_NO_FORK: "1", GH_PARENT: "someone/else" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /-X |repo sync|pr create/); assert.match(r.stderr, /is not your fork of/);
+    r = run({ GH_AHEAD: "3" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /-X |pr create/); assert.match(r.stderr, /holds commits that/);
+    r = run({ GH_ON_MAIN: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /-X |pr create/); assert.match(r.stderr, /is already on main/);
+    // a lookup that GitHub does not answer is not "the file is absent"; a file already on the repository's own main stops it too
+    r = run({ GH_CONTENTS_DOWN: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /-X |pr create/); assert.match(r.stderr, /could not be looked up: gh: Service Unavailable/); assert.doesNotMatch(r.stderr, /was made/);
+    r = run({ GH_ON_UPSTREAM: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /-X |pr create/); assert.match(r.stderr, /is already on main/);
+    // no fork yet: it is made, read again, and only then
+    r = run({ GH_NO_FORK: "1" }); assert.equal(r.status, 0, r.stderr); assert.ok(r.log.includes(`repo fork ${up} --clone=false\n`)); assert.equal(r.log.split("\n").filter((c) => c === `api repos/${fork} --jq "\\(.fork) \\(.parent.full_name)"`).length, 2, "the new fork is read too");
+    // a second file refused, or a branch that adds something else: no pull request, and the branch that was made is named
+    r = run({ GH_PUT_FAILS: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /pr create/); assert.match(r.stderr, new RegExp(`The branch ${br} of ${fork} was made and may hold part of the files\\. No pull request was opened\\.`));
+    r = run({ GH_EXTRA: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /pr create/); assert.match(r.stderr, /does not add exactly the files of this result/); assert.match(r.stderr, /was made/);
+    // the right list from a call that failed, or the right names with other content: no pull request either
+    r = run({ GH_COMPARE_FAILS: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /pr create/); assert.match(r.stderr, /what the branch adds could not be read/); assert.match(r.stderr, /No pull request was opened/);
+    r = run({ GH_WRONG_BLOB: "1" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.log, /pr create/); assert.match(r.stderr, /does not add exactly the files of this result/);
+    // the pull request call itself fails: whether one exists is not known, and the script says so
+    r = run({ GH_PR_FAILS: "1" }); assert.notEqual(r.status, 0); assert.match(r.log, /pr create/); assert.match(r.stderr, /it is not known whether the pull request was opened\. Look for one from alice:result\/phys-1-alice-1/); assert.doesNotMatch(r.stderr, /No pull request was opened/);
+    // all in place
+    r = run();
+    assert.equal(r.status, 0, r.stderr); assert.doesNotMatch(r.stderr, /was made/); assert.doesNotMatch(r.log, /repo fork/);
+    const calls = r.log.split("\n");
+    assert.deepEqual(calls.filter((c) => /^(repo|api|pr) /.test(c)).map((c) => c.split(" ").slice(0, c.startsWith("api -X") ? 4 : 3).join(" ")), [
+      "api user --jq", `api repos/${fork} --jq`, `repo sync ${fork}`, `api repos/${fork}/git/ref/heads/main --jq`, `api repos/${up}/compare/main...abc123 --jq`,
+      ...d.files.flatMap((f) => [`api repos/${fork}/contents/${f.path}?ref=abc123`, `api repos/${up}/contents/${f.path}?ref=main`]), `api -X POST repos/${fork}/git/refs`,
+      ...d.files.map((f) => `api -X PUT repos/${fork}/contents/${f.path}`), `api repos/${fork}/compare/abc123...${br} --jq`, "pr create --repo",
+    ]);
+    assert.ok(r.log.includes(`repo sync ${fork} --source ${up} --branch main\n`));
+    assert.ok(r.log.includes(`-f ref=refs/heads/${br} -f sha=abc123\n`), "the new branch starts at exactly the commit that was checked");
+    assert.equal(calls.filter((c) => c.startsWith("api -X PUT ")).every((c) => c.includes(` -f branch=${br} -f message=Physics result: phys-1 `)), true);
+    assert.deepEqual(calls.filter((c) => c.startsWith("CONTENT ")).map((c) => Buffer.from(c.slice(8), "base64").toString()), d.files.map((f) => `EXAMPLE ONLY ${f.path}\n`), "each file whole, and no other");
+    assert.ok(r.log.includes(`pr create --repo ${up} --base main --head alice:${br} --title Physics result: phys-1 --body Lease: none\nAgent: test agent\nModel: m-1\n`));
+    assert.doesNotMatch(r.log, /another\.txt/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

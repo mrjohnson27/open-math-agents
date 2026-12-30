@@ -36,8 +36,7 @@ theorem split (q : F) (b : ℕ → A) (hb : b 0 = 1) (n : ℕ) (hn : 1 ≤ n) :
   unfold sS
   have e1 : q ^ (2 * (n : ℤ) - (n : ℤ)) = q ^ n := by
     rw [show 2 * (n : ℤ) - (n : ℤ) = (n : ℤ) by ring, zpow_natCast]
-  have e2 : q ^ (2 * ((0 : ℕ) : ℤ) - (n : ℤ)) = (q ^ n)⁻¹ := by
-    rw [show 2 * ((0 : ℕ) : ℤ) - (n : ℤ) = -(n : ℤ) by push_cast; ring, zpow_neg, zpow_natCast]
+  have e2 : q ^ (2 * ((0 : ℕ) : ℤ) - (n : ℤ)) = (q ^ n)⁻¹ := by simp
   rw [Finset.sum_range_succ, Finset.range_eq_Ico, Finset.sum_eq_sum_Ico_succ_bot (by omega),
     e1, e2, hb, Nat.sub_self, hb, Nat.sub_zero, Algebra.smul_def, map_add]
   ring
@@ -46,10 +45,7 @@ theorem dne (q : F) (hq0 : q ≠ 0) (hq : ∀ n : ℕ, 0 < n → q ^ n ≠ 1) (n
     q ^ n + (q ^ n)⁻¹ ≠ 0 := by
   intro h
   have hx : q ^ n ≠ 0 := pow_ne_zero n hq0
-  have h2 : q ^ n * q ^ n = -1 := by
-    have h3 : (q ^ n + (q ^ n)⁻¹) * q ^ n = 0 := by rw [h, zero_mul]
-    rw [add_mul, inv_mul_cancel₀ hx] at h3
-    linear_combination h3
+  have h2 : q ^ n * q ^ n = -1 := by grind
   refine hq (4 * n) (by omega) ?_
   rw [show 4 * n = n + n + n + n by ring, pow_add, pow_add, pow_add]
   linear_combination (q ^ n * q ^ n - 1) * h2
@@ -125,13 +121,11 @@ theorem OMA.solution : type_of% @OMA.S_arxiv_2101_09860.main := by
       refine PowerSeries.ext fun n => ?_
       rw [h n, lemma42 q hq0 b n]
   refine ⟨key, fun a ha => ?_⟩
-  have ha2 : PowerSeries.coeff 0 a = 1 := by
-    rw [PowerSeries.coeff_zero_eq_constantCoeff_apply, ha]
+  have ha2 : PowerSeries.coeff 0 a = 1 := by simp_all
   have hc : ∀ b : PowerSeries A, PowerSeries.constantCoeff b = 1 → PowerSeries.coeff 0 b = 1 :=
-    fun b hb => by rw [PowerSeries.coeff_zero_eq_constantCoeff_apply, hb]
+    fun b hb => by simp_all
   refine ⟨⟨PowerSeries.mk (fun i => g q (fun n => PowerSeries.coeff n a) i i), ⟨?_, ?_⟩, ?_⟩, ?_⟩
-  · rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply, PowerSeries.coeff_mk]
-    exact g_zero q _
+  · rfl
   · rw [key]
     intro n
     have e := exist q hq0 hq (fun n => PowerSeries.coeff n a) ha2 n

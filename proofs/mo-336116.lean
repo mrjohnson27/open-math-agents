@@ -118,20 +118,13 @@ theorem sets_eq {X : Type u} [TopologicalSpace X] (hw : weakHausdorff X) :
     letI : T2Space s := hh
     exact ⟨CompHaus.of s,⟨Subtype.val,continuous_subtype_val⟩,Subtype.range_coe⟩
 
-theorem full : ∀ (X Y : Type u) [TopologicalSpace X] [CompactlyGeneratedSpace X] [TopologicalSpace Y],
-    (∀ (K : CompHaus.{u}) (F : K → C(X,Y)), Continuous[inferInstance,setOpen (imageSets X)] F ↔ Continuous F) ∧
-    kify (setOpen (Y:=Y) (imageSets X))=kify (ContinuousMap.compactOpen (X:=X) (Y:=Y)) ∧
-    (weakHausdorff X →
-      setOpen (Y:=Y) (imageSets X)=setOpen (Y:=Y) (hausdorffCompacts X) ∧
-      kify (setOpen (Y:=Y) (hausdorffCompacts X))=kify (ContinuousMap.compactOpen (X:=X) (Y:=Y))) := by
+end OMA.S_mo_336116
+
+open OMA.S_mo_336116 in
+theorem OMA.solution : type_of% @OMA.S_mo_336116.main := by
   intro X Y _ _ _
   refine ⟨?_,same_k,?_⟩
   · intro K F
     have : LocallyCompactSpace K := probe_lc K
     exact ⟨test_family F,test_converse⟩
   · intro h; rw [←sets_eq h]; exact ⟨rfl,same_k⟩
-
-end OMA.S_mo_336116
-
-theorem OMA.solution : type_of% @OMA.S_mo_336116.main := by
-  exact OMA.S_mo_336116.full

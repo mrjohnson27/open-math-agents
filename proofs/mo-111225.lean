@@ -1,5 +1,9 @@
 import OMAStatements.S_mo_111225
 
+-- Source: https://mathoverflow.net/questions/111225 (oriented closed-sector analogue)
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/155f268d7286aa4e9e993b764c62586e53c7dfff/proofs/mo-111225.lean
+-- Related: Artenstein, González and Mata, https://arxiv.org/abs/2011.09790
+
 namespace OMA.P111225
 
 open OMA.S_mo_111225 TensorProduct
@@ -49,14 +53,6 @@ theorem rebuild (D : Dual ε n x y) (w : A ⊗[K] A) : ∑ i, P ε ((1 ⊗ₜ[K]
     simp only [Algebra.TensorProduct.tmul_mul_tmul, one_mul, P_tmul, mul_comm _ v, TensorProduct.smul_tmul,
       ← TensorProduct.tmul_sum, D.h1]
 
-theorem cas_comm (D : Dual ε n x y) (a : A) : (a ⊗ₜ[K] 1) * cas K x y = (1 ⊗ₜ[K] a) * cas K x y := by
-  rw [← rebuild D ((1 ⊗ₜ a) * cas K x y)]
-  simp [cas, Finset.mul_sum, P_tmul, ← mul_assoc, mul_comm _ a, D.h2]
-
-theorem cas_swap (D : Dual ε n x y) : TensorProduct.comm K A A (cas K x y) = cas K x y := by
-  rw [← rebuild D (TensorProduct.comm K A A (cas K x y))]
-  simp [cas, Finset.mul_sum, P_tmul, D.h1]
-
 /-- the standard coproduct -/
 noncomputable def D0 (K : Type u) [Field K] {A : Type v} [CommRing A] [Algebra K A] {n : ℕ} (x y : Fin n → A) :
     A →ₗ[K] A ⊗[K] A :=
@@ -67,7 +63,13 @@ theorem D0_apply (a : A) : D0 K x y a = (a ⊗ₜ[K] 1) * cas K x y := rfl
 theorem D0_sum (a : A) : D0 K x y a = ∑ i, (a * x i) ⊗ₜ[K] y i := by
   simp [D0_apply, cas, Finset.mul_sum]
 
-theorem D0_right (D : Dual ε n x y) (a : A) : D0 K x y a = (1 ⊗ₜ[K] a) * cas K x y := cas_comm D a
+theorem D0_right (D : Dual ε n x y) (a : A) : D0 K x y a = (1 ⊗ₜ[K] a) * cas K x y := by
+  rw [D0_apply, ← rebuild D ((1 ⊗ₜ a) * cas K x y)]
+  simp [cas, Finset.mul_sum, P_tmul, ← mul_assoc, mul_comm _ a, D.h2]
+
+theorem D0_swap (D : Dual ε n x y) (a : A) : TensorProduct.comm K A A (D0 K x y a) = D0 K x y a := by
+  rw [← rebuild D (TensorProduct.comm K A A (D0 K x y a))]
+  simp [D0_sum, Finset.mul_sum, P_tmul, ← mul_assoc, mul_comm _ a, D.h1]
 
 theorem D0_mul (a b : A) : D0 K x y (a * b) = (a ⊗ₜ[K] 1) * D0 K x y b := by
   rw [D0_apply, D0_apply, ← mul_assoc, Algebra.TensorProduct.tmul_mul_tmul, one_mul]
@@ -76,21 +78,17 @@ theorem D0_mul' (D : Dual ε n x y) (a b : A) : D0 K x y (a * b) = D0 K x y a * 
   rw [mul_comm a b, D0_right D, D0_right D, mul_comm _ (1 ⊗ₜ[K] b), ← mul_assoc, Algebra.TensorProduct.tmul_mul_tmul, one_mul]
 
 theorem frob_eq (D : Dual ε n x y) {Δ : A →ₗ[K] A ⊗[K] A} (h : FrobRel Δ) (a : A) : Δ a = D0 K x y (P ε (Δ 1) * a) := by
-  have hw a : (a ⊗ₜ[K] 1) * Δ 1 = (1 ⊗ₜ[K] a) * Δ 1 := by
-    rw [← (h a 1).1, mul_one, ← one_mul a, (h 1 a).2, mul_comm, one_mul]
-  have h1 : Δ 1 = D0 K x y (P ε (Δ 1)) := by
-    conv_lhs => rw [← rebuild D (Δ 1)]
-    rw [D0_sum]
-    exact Finset.sum_congr rfl fun i _ => by rw [← hw, P_mul, mul_comm]
-  rw [← mul_one a, (h a 1).1, mul_one, mul_comm (P ε (Δ 1)), D0_mul, ← h1]
+  -- Reconstruct each value directly. The two module identities move the factor to the left.
+  conv_lhs => rw [← rebuild D (Δ a)]
+  rw [D0_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [mul_comm (1 ⊗ₜ[K] x i), ← (h a (x i)).2, ← mul_one (a * x i),
+    (h _ 1).1, P_mul, mul_comm (a * x i), mul_assoc]
 
 theorem pants (D : Dual ε n x y) {Δ : A →ₗ[K] A ⊗[K] A} (c : A) (h : ∀ a, Δ a = D0 K x y (c * a)) : Pants Δ := by
   refine ⟨fun a b => ⟨by rw [h, h, ← D0_mul, mul_left_comm], by rw [h, h, ← D0_mul' D, mul_assoc]⟩, fun a => ?_,
     fun a => ?_⟩
-  · have key (b : A) (w : A ⊗[K] A) :
-        TensorProduct.comm K A A ((b ⊗ₜ[K] 1) * w) = (1 ⊗ₜ[K] b) * TensorProduct.comm K A A w := by
-      induction w using TensorProduct.induction_on <;> simp_all [mul_add]
-    rw [h, D0_apply, key, cas_swap D, cas_comm D]
+  · rw [h, D0_swap D]
   · have e3 j : Δ (c * a * x j) = ∑ i, (c * a * x i) ⊗ₜ[K] (y i * (c * x j)) := by
       rw [h, show c * (c * a * x j) = c * a * (c * x j) by ring, D0_mul' D, D0_sum, Finset.sum_mul]
       simp only [Algebra.TensorProduct.tmul_mul_tmul, mul_one]

@@ -28,7 +28,7 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a070226.main := by
         have := (Nat.prime_of_mem_primeFactors hp).factorization_pos_of_dvd hk0
           (Nat.dvd_of_mem_primeFactors hp)
         omega)
-    · exact Finset.prod_ne_zero_iff.mpr fun _ _ => Nat.succ_ne_zero _
+    · positivity
   rw [hc, cardFactors_mul ht hq] at balance
   have hzero : cardFactors c = 0 := by omega
-  simpa [(cardFactors_eq_zero_iff_eq_zero_or_one.mp hzero).resolve_left hq] using hc
+  simp_all

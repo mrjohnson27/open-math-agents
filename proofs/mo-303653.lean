@@ -3,17 +3,15 @@ import Mathlib
 
 open Complex Set
 
+set_option maxHeartbeats 900000 in
 lemma core (γ : Circle → ℂ) (hc : Continuous γ) (hi : Function.Injective γ) (ε : ℝ) (hε : 0 < ε) (t : ℝ)
     (hne : (γ (Circle.exp 0)).re ≠ (γ (Circle.exp t)).re)
     (hn : ∀ θ ∈ uIcc 0 t, dist (γ (Circle.exp θ)) (γ (Circle.exp 0)) < ε / 4) :
     ∃ γ' : Circle → ℂ, Continuous γ' ∧ Function.Injective γ' ∧ (∀ z, dist (γ' z) (γ z) < ε) ∧
       ∃ c u : ℂ, u ≠ 0 ∧ c + u ∈ range γ' ∧ c + I * u ∈ range γ' ∧
         c - u ∈ range γ' ∧ c - I * u ∈ range γ' := by
-  have hb (θ) (h : θ ∈ uIcc 0 t) : |(γ (Circle.exp θ) - γ (Circle.exp 0)).re| < ε / 4 :=
-    (abs_re_le_norm _).trans_lt (by rw [← dist_eq_norm]; exact hn θ h)
-  have hb' (θ) (h : θ ∈ uIcc 0 t) : |(γ (Circle.exp θ) - γ (Circle.exp 0)).im| < ε / 4 :=
-    (abs_im_le_norm _).trans_lt (by rw [← dist_eq_norm]; exact hn θ h)
-  have hwb := abs_lt.1 (hb t right_mem_uIcc)
+  simp_rw [dist_eq_norm] at hn
+  have hwb := abs_lt.1 ((abs_re_le_norm _).trans_lt (hn t right_mem_uIcc))
   simp only [sub_re] at hwb
   generalize ha : (γ (Circle.exp 0)).re = a at *
   obtain ⟨w, hw3⟩ : ∃ w, 3 * w = (γ (Circle.exp t)).re - a := ⟨_, mul_div_cancel₀ _ three_ne_zero⟩
@@ -21,14 +19,13 @@ lemma core (γ : Circle → ℂ) (hc : Continuous γ) (hi : Function.Injective �
   choose θ hθ hx using fun k : Fin 4 => intermediate_value_uIcc (a := (0 : ℝ)) (b := t)
     (f := fun θ => (γ (Circle.exp θ)).re) (by fun_prop) (by
       show a + k * w ∈ uIcc (γ (Circle.exp 0)).re (γ (Circle.exp t)).re; rw [ha]
-      have : (k : ℝ) ≤ 3 := by exact_mod_cast (show (k : ℕ) ≤ 3 by omega)
-      have := (k : ℕ).cast_nonneg (α := ℝ)
-      rw [mem_uIcc]; rcases le_total a (γ (Circle.exp t)).re with h | h <;> [left; right] <;>
-        constructor <;> nlinarith)
+      rw [mem_uIcc]
+      fin_cases k <;> norm_num <;> (rcases le_total a (γ (Circle.exp t)).re with h | h <;>
+        [left;right] <;> (first | linarith | constructor <;> linarith)))
   set y : Fin 4 → ℝ := ![-w / 2, 3 * w / 2, -3 * w / 2, w / 2]
   set d : Fin 4 → ℝ := fun k => (γ (Circle.exp 0)).im + y k - (γ (Circle.exp (θ k))).im
   have hd (k : Fin 4) : |d k| ≤ ε / 2 := by
-    have h1 := abs_lt.1 (hb' _ (hθ k)); simp only [sub_im] at h1
+    have h1 := abs_lt.1 ((abs_im_le_norm _).trans_lt (hn _ (hθ k))); simp only [sub_im] at h1
     have h2 : |y k| ≤ ε / 4 := by fin_cases k <;> simp [y, abs_le] <;> constructor <;> linarith
     rw [abs_le] at h2 ⊢; simp only [d]; constructor <;> linarith
   set P := Lagrange.interpolate Finset.univ (fun k : Fin 4 => a + k * w) d
@@ -53,18 +50,13 @@ lemma core (γ : Circle → ℂ) (hc : Continuous γ) (hi : Function.Injective �
 theorem OMA.solution : type_of% @OMA.S_mo_303653.main := by
   intro γ hc hi ε hε
   obtain ⟨η, hη, h⟩ := Metric.continuous_iff.1 (hc.comp Circle.exp.continuous) 0 (ε / 4) (by linarith)
-  have ht : 0 < min (η / 2) 1 := by positivity
-  have hne : γ (Circle.exp 0) ≠ γ (Circle.exp (min (η / 2) 1)) := fun e => by
-    obtain ⟨m, hm⟩ := Circle.exp_eq_exp.1 (hi e)
-    have := min_le_right (η / 2) 1
-    have := Real.pi_gt_three
-    rcases le_or_gt m (-1) with h1 | h1
-    · have : (m : ℝ) ≤ -1 := by exact_mod_cast h1
-      nlinarith
-    · have : (0 : ℝ) ≤ m := by exact_mod_cast (show (0 : ℤ) ≤ m by omega)
-      nlinarith
-  obtain ⟨ω, hω, hre⟩ : ∃ ω : ℂ, ‖ω‖ = 1 ∧ (ω * γ (Circle.exp 0)).re ≠ (ω * γ (Circle.exp (min (η / 2) 1))).re := by
-    by_cases h : (γ (Circle.exp 0)).re = (γ (Circle.exp (min (η / 2) 1))).re
+  let t := min (η/2) 1
+  have ht : 0 < t := by unfold t; positivity
+  have hne : γ (Circle.exp 0) ≠ γ (Circle.exp t) :=
+    fun e => ht.ne (Circle.exp_injOn_Icc (a:=0) (b:=1) (by linarith [Real.pi_gt_three])
+      (by simp) ⟨ht.le,min_le_right _ _⟩ (hi e))
+  obtain ⟨ω, hω, hre⟩ : ∃ ω : ℂ, ‖ω‖ = 1 ∧ (ω * γ (Circle.exp 0)).re ≠ (ω * γ (Circle.exp t)).re := by
+    by_cases h : (γ (Circle.exp 0)).re = (γ (Circle.exp t)).re
     · exact ⟨-I, by simp, by simpa using fun h' => hne (Complex.ext h h')⟩
     · exact ⟨1, by simp, by simpa using h⟩
   have hω0 : ω ≠ 0 := by rintro rfl; simp at hω

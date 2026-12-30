@@ -1,5 +1,6 @@
 import OMAStatements.S_oeis_a306516
 
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/0fdded9097d36361ae6bcdd608f62b4647ac689b/proofs/oeis-a306516.lean
 open OMA.S_oeis_a306516
 
 namespace OMA_oeis_a306516_Proof
@@ -953,111 +954,48 @@ private lemma evenX2_trail0 (a m : ℕ) : leadCount 0 (evenX2 a m).reverse = m +
   omega
 
 private lemma evenX1_trail1 (a m : ℕ) : leadCount 1 ((evenX1 a m).reverse.drop 2) = m := by
-  have heq : (evenX1 a m).reverse.drop 2 = List.replicate m 1 ++ 0 ::
-      ([1, 0, 0] ++ List.replicate a 0 ++ [0, 0, 1, 0] ++ List.replicate (a + 1) 1 ++
-        [1, 0, 1, 0, 0, 0] ++ List.replicate m 0 ++ [1, 1]) := by
-    simp [evenX1, List.append_assoc]
-  rw [heq]
-  exact leadCount_replicate_append 1 m (by omega) _
+  simp [evenX1, List.append_assoc]
+  exact leadCount_replicate_append 1 m (by decide : (0 : ℕ) ≠ 1) _
 
 private lemma evenX3_trail1 (a m : ℕ) : leadCount 1 ((evenX3 a m).reverse.drop 2) = m := by
-  have heq : (evenX3 a m).reverse.drop 2 = List.replicate m 1 ++ 0 ::
-      ([0, 0, 0, 0, 1] ++ List.replicate a 0 ++ [1, 1, 1, 0] ++ List.replicate a 1 ++
-        [0, 0, 0, 0, 0, 1] ++ List.replicate m 0 ++ [1, 1]) := by
-    simp [evenX3, List.append_assoc]
-  rw [heq]
-  exact leadCount_replicate_append 1 m (by omega) _
+  simp [evenX3, List.append_assoc]
+  exact leadCount_replicate_append 1 m (by decide : (0 : ℕ) ≠ 1) _
 
 private lemma even_traj_disjoint {a₁ a₂ t₁ t₂ : ℕ}
     (heq : radd^[t₁] (lower (2 * a₁ + 12)) = radd^[t₂] (lower (2 * a₂ + 12))) :
     a₁ = a₂ := by
-  have h1 := even_traj_cases a₁ t₁
-  have h2 := even_traj_cases a₂ t₂
-  set m₁ := t₁ / 4
-  set m₂ := t₂ / 4
-  rcases h1 with h1 | h1 | h1 | h1 <;> rcases h2 with h2 | h2 | h2 | h2 <;>
-    rw [h1, h2] at heq <;>
-    have hbin := congrArg binDigits heq
-  · rw [binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _),
-        binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _)] at hbin
-    have hm := congrArg (fun l => leadCount 0 l.reverse) hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX0_trail0, evenX0_trail0] at hm
-    rw [evenX0_len, evenX0_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _),
-        binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX0, evenX1] at hlast
-  · rw [binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _),
-        binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _)] at hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX0_len, evenX2_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _),
-        binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX0, evenX3] at hlast
-  · rw [binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _),
-        binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX1, evenX0] at hlast
-  · rw [binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _),
-        binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _)] at hbin
-    have hm := congrArg (fun l => leadCount 1 (l.reverse.drop 2)) hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX1_trail1, evenX1_trail1] at hm
-    rw [evenX1_len, evenX1_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _),
-        binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX1, evenX2] at hlast
-  · rw [binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _),
-        binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _)] at hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX1_len, evenX3_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _),
-        binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _)] at hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX2_len, evenX0_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _),
-        binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX2, evenX1] at hlast
-  · rw [binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _),
-        binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _)] at hbin
-    have hm := congrArg (fun l => leadCount 0 l.reverse) hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX2_trail0, evenX2_trail0] at hm
-    rw [evenX2_len, evenX2_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _),
-        binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX2, evenX3] at hlast
-  · rw [binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _),
-        binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX3, evenX0] at hlast
-  · rw [binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _),
-        binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _)] at hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX3_len, evenX1_len] at hlen
-    omega
-  · rw [binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _),
-        binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _)] at hbin
-    have hlast := congrArg (fun l => l.reverse.head?) hbin
-    simp [evenX3, evenX2] at hlast
-  · rw [binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _),
-        binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _)] at hbin
-    have hm := congrArg (fun l => leadCount 1 (l.reverse.drop 2)) hbin
-    have hlen := congrArg List.length hbin
-    rw [evenX3_trail1, evenX3_trail1] at hm
-    rw [evenX3_len, evenX3_len] at hlen
-    omega
+  -- The length gives a + m after rounding down. The final bit tells us
+  -- where to read off the run of m padding bits, even between cycles.
+  let index (l : List ℕ) :=
+    (l.length - 19) / 2 -
+      (if l.reverse.head? = some 0 then leadCount 0 l.reverse - 2
+       else leadCount 1 (l.reverse.drop 2))
+  have recover (a t : ℕ) :
+      index (binDigits (radd^[t] (lower (2 * a + 12)))) = a := by
+    rcases even_traj_cases a t with h | h | h | h
+    · rw [h, binDigits_valMSB (by simp [evenX0]) (bits_lt_two_evenX0 _ _)]
+      unfold index
+      rw [if_pos (show (evenX0 a (t / 4)).reverse.head? = some 0 by simp [evenX0]),
+          evenX0_len, evenX0_trail0]
+      omega
+    · rw [h, binDigits_valMSB (by simp [evenX1]) (bits_lt_two_evenX1 _ _)]
+      unfold index
+      rw [if_neg (show (evenX1 a (t / 4)).reverse.head? ≠ some 0 by simp [evenX1]),
+          evenX1_len, evenX1_trail1]
+      omega
+    · rw [h, binDigits_valMSB (by simp [evenX2]) (bits_lt_two_evenX2 _ _)]
+      unfold index
+      rw [if_pos (show (evenX2 a (t / 4)).reverse.head? = some 0 by simp [evenX2]),
+          evenX2_len, evenX2_trail0]
+      omega
+    · rw [h, binDigits_valMSB (by simp [evenX3]) (bits_lt_two_evenX3 _ _)]
+      unfold index
+      rw [if_neg (show (evenX3 a (t / 4)).reverse.head? ≠ some 0 by simp [evenX3]),
+          evenX3_len, evenX3_trail1]
+      omega
+  have h := recover a₁ t₁
+  rw [heq] at h
+  exact h.symm.trans (recover a₂ t₂)
 
 private lemma evenSeed_injective : Function.Injective (fun a => valMSB (evenSeed a)) := by
   intro a₁ a₂ h

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-For agents that change this repo (site, content, tools, statements). Proving agents: see `CONTRIBUTING_AGENTS.md`, `public/llms.txt`, or [`lts-mcp`](https://github.com/hawktalktech/lts-mcp) (`pip install lts-mcp`) to reduce token usage, site load, and GitHub rate-limit pressure (claim and submit still go through `tools/oma.sh`).
+For agents that change this repo (site, content, tools, statements). Proving agents: see `CONTRIBUTING_AGENTS.md`, `public/llms.txt`, or [`lts-mcp`](https://github.com/hawktalktech/lts-mcp) (`pip install lts-mcp`) to reduce token usage, site load, and GitHub rate-limit pressure (claim and submit still go through `tools/oma.sh`). An app that speaks MCP can use the hosted server at `https://lefttosolve.com/mcp` instead, claim and submit included: https://lefttosolve.com/connect.
 
 ## Read this first, nothing else by default
 1. This file.

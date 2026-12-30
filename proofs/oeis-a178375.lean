@@ -17,8 +17,7 @@ def registers (n : ℕ) : Registers :=
 def advance (s : Registers) : Registers :=
   ⟨s.lNext, s.l + s.lNext, s.pNext, s.pThird, s.p + s.pNext⟩
 
-lemma advance_registers (n : ℕ) : advance (registers n) = registers (n + 1) := by
-  simp only [advance, registers, lucas, perrin, Nat.add_assoc]
+lemma advance_registers (n : ℕ) : advance (registers n) = registers (n + 1) := by rfl
 
 def common (n : ℕ) := Nat.gcd (lucas n - 1) (perrin n)
 
@@ -42,7 +41,7 @@ lemma scan_spec (k n : ℕ) (h : scan k (registers n) = true) :
       by_cases hi : i = n
       · subst i
         exact h.1
-      · exact earlier i (by omega) (by omega)
+      · grind
     · rwa [show n + (k + 1) = n + 1 + k by omega]
 
 set_option maxRecDepth 8192 in
@@ -54,7 +53,7 @@ lemma value_dvd (n : ℕ) : a n ∣ common n := by
   · obtain ⟨p, hp, he⟩ := Finset.exists_mem_eq_sup _ h id
     have hprime := (Nat.mem_primeFactors.mp hp).1
     rw [he, id_eq, sup_eq_left.mpr hprime.one_le]
-    exact Nat.dvd_of_mem_primeFactors hp
+    grind
   · simp [Finset.not_nonempty_iff_eq_empty.mp h]
 
 lemma value_at_prime (n : ℕ) (h : common n = 1231) : a n = 1231 := by

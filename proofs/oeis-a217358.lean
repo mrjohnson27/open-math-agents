@@ -25,11 +25,14 @@ theorem OMA.solution : type_of% @OMA.S_oeis_a217358.main :=
             linear_combination h2
           have h3' : d⁄dX ℚ (d⁄dX ℚ (d⁄dX ℚ G)) * (1 - 3 * G ^ 2 - 4 * G ^ 3) = (6 + 24 * G) * d⁄dX ℚ G ^ 3 + (18 * G + 36 * G ^ 2) * d⁄dX ℚ G * d⁄dX ℚ (d⁄dX ℚ G) := by
             linear_combination h3
-          have key : -276 * G + 506 * (d⁄dX ℚ (X * G)) - 276 * (d⁄dX ℚ (X * d⁄dX ℚ (X * G))) + 46 * (d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ (X * G)))) + 148 * (X * (G)) - 244 * (X * (d⁄dX ℚ (X * G))) + 107 * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * G)))) - 11 * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ (X * G))))) + 328 * (X * (X * (G))) - 1015 * (X * (X * (d⁄dX ℚ (X * G)))) + 1023 * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * G))))) - 336 * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ (X * G)))))) - 408 * (X * (X * (X * (G)))) + 735 * (X * (X * (X * (d⁄dX ℚ (X * G))))) + 108 * (X * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * G)))))) - 347 * (X * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ (X * G))))))) - 120 * (X * (X * (X * (X * (G))))) + 496 * (X * (X * (X * (X * (d⁄dX ℚ (X * G)))))) - 640 * (X * (X * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * G))))))) + 256 * (X * (X * (X * (X * (d⁄dX ℚ (X * d⁄dX ℚ (X * d⁄dX ℚ (X * G)))))))) = -22 * X ^ 3 + 2 * X ^ 4 := by
-            simp
+          let A := d⁄dX ℚ (X * G)
+          let B := d⁄dX ℚ (X * A)
+          let K := d⁄dX ℚ (X * B)
+          have key : -276 * G + 506 * A - 276 * B + 46 * K + 148 * (X * G) - 244 * (X * A) + 107 * (X * B) - 11 * (X * K) + 328 * (X * (X * G)) - 1015 * (X * (X * A)) + 1023 * (X * (X * B)) - 336 * (X * (X * K)) - 408 * (X * (X * (X * G))) + 735 * (X * (X * (X * A))) + 108 * (X * (X * (X * B))) - 347 * (X * (X * (X * K))) - 120 * (X * (X * (X * (X * G)))) + 496 * (X * (X * (X * (X * A)))) - 640 * (X * (X * (X * (X * B)))) + 256 * (X * (X * (X * (X * K)))) = -22 * X ^ 3 + 2 * X ^ 4 := by
+            simp [K,B,A]
             linear_combination elim_oeis_a217358 (46 * X ^ 3 - 11 * X ^ 4 - 336 * X ^ 5 - 347 * X ^ 6 + 256 * X ^ 7) (41 * X ^ 3 - 993 * X ^ 4 - 1974 * X ^ 5 + 896 * X ^ 6) (-298 * X ^ 3 - 1370 * X ^ 4 + 368 * X ^ 5) ((88 * X ^ 3 - 8 * X ^ 4) * G - (-22 * X ^ 3 + 2 * X ^ 4)) _ _ _ _ _ _ _ h1' h2' h3'
               (by rw [← hG]; ring)
           have := congr(coeff (m+5) $key)
-          simp [← map_ofNat C, coeff_derivative, -Derivation.leibniz] at this
+          simp [K,B,A, ← map_ofNat C, coeff_derivative, -Derivation.leibniz] at this
           push_cast at this ⊢
           linear_combination this

@@ -20,9 +20,6 @@ open PowerSeries
 theorem subst_C' (u : ℚ⟦X⟧) (r : ℚ) : ((C r : ℚ⟦X⟧).subst u : ℚ⟦X⟧) = C r := by
   rw [subst_C]; rfl
 
-theorem subst_one' {u : ℚ⟦X⟧} (h : constantCoeff u = 0) : ((1 : ℚ⟦X⟧).subst u : ℚ⟦X⟧) = 1 := by
-  rw [← coe_substAlgHom (HasSubst.of_constantCoeff_zero' h), map_one]
-
 /-- Composition with u = X * w, w a unit, has trivial kernel. -/
 theorem subst_inj {w : ℚ⟦X⟧} (hw : constantCoeff w ≠ 0) :
     ∀ g : ℚ⟦X⟧, (g.subst (X * w) : ℚ⟦X⟧) = 0 → g = 0 := by
@@ -61,13 +58,7 @@ theorem X_mul_Lp (f : ℚ⟦X⟧) : X * Lp P f = f - C (constantCoeff f) + X * C
   linear_combination (-1 : ℚ⟦X⟧) * this
 
 theorem Ψ_eq (f : ℚ⟦X⟧) : Ψ P f = X * C (constantCoeff f) + X * Ψ P (Lp P f) := by
-  ext m
-  rcases m with _ | m
-  · simp [Ψ]
-  · rw [map_add, coeff_succ_X_mul, coeff_succ_X_mul]
-    rcases m with _ | m
-    · simp [Ψ]
-    · simp [Ψ, Function.iterate_succ_apply]
+  ext (_|_|m) <;> simp [Ψ, coeff_X,Function.iterate_succ_apply]
 end
 
 theorem F0_eq : (mk fun _ => (1 : ℚ)) = (1 - X : ℚ⟦X⟧)⁻¹ := by
@@ -107,19 +98,16 @@ theorem col (P : ℚ⟦X⟧) (hP : constantCoeff P = 1)
     simp only [hD] at e1
     apply sub_eq_zero.mp
     apply subst_inj hw
-    rw [← hu, subst_sub hs, subst_sub hs, hfun, subst_one' h0]
-    have hX : X * (mk fun _ => (1 : ℚ)) = (1 - X : ℚ⟦X⟧)⁻¹ - 1 := by
-      rw [← F0_eq]; ext m; rcases m with _ | m
-      · simp
-      · rw [coeff_succ_X_mul, map_sub]; simp [coeff_one]
-    linear_combination e1 + hX
-  have := congrArg (coeff (n + 1)) hΨ
-  simpa [Ψ, coeff_one] using this
+    have h1 : ((1 : ℚ⟦X⟧).subst u : ℚ⟦X⟧) = 1 := by rw [← coe_substAlgHom hs, map_one]
+    rw [← hu, subst_sub hs, subst_sub hs, hfun,h1]
+    rw [← F0_eq]
+    linear_combination e1 - mk_one_mul_one_sub_eq_one ℚ
+  simpa [Ψ,coeff_one] using congr(coeff (n+1) $hΨ)
 
-theorem conjecture :
-    ∀ P : PowerSeries ℚ, PowerSeries.constantCoeff P = 1 →
-      P.subst (PowerSeries.X * P⁻¹) = (1 - PowerSeries.X : PowerSeries ℚ)⁻¹ →
-      ∀ n : ℕ, (A n 0 : ℚ) = PowerSeries.coeff (n + 1) P := by
+end OMA.S_oeis_a392095
+
+open OMA.S_oeis_a392095 PowerSeries in
+theorem OMA.solution : type_of% @OMA.S_oeis_a392095.main := by
   intro P hP hfun
   set F0 : ℚ⟦X⟧ := mk fun _ => (1 : ℚ) with hF0
   have hc := col P hP hfun
@@ -147,7 +135,3 @@ theorem conjecture :
   intro n
   rw [key n n 0 (by omega), coeff_zero_eq_constantCoeff_apply, hc]
 
-end OMA.S_oeis_a392095
-
-theorem OMA.solution : type_of% @OMA.S_oeis_a392095.main :=
-  OMA.S_oeis_a392095.conjecture

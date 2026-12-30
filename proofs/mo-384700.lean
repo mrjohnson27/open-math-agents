@@ -21,19 +21,8 @@ theorem OMA.pc_rec (t : ℂ) (n : ℕ) :
   rw [words]
   simp only [List.map_append, List.map_map, List.sum_append]
   rw [mul_add, ← List.sum_map_mul_left, ← List.sum_map_mul_left, ← List.sum_map_mul_left]
-  congr 1
-  · congr 1
-    apply List.map_congr_left
-    intro w hw
-    simp only [Function.comp, wordWeight, OMA.words_sum (n+1) w hw]
-    push_cast
-    ring
-  · congr 1
-    apply List.map_congr_left
-    intro w hw
-    simp only [Function.comp, wordWeight, OMA.words_sum n w hw]
-    push_cast
-    ring
+  congr 1 <;> congr 1 <;> apply List.map_congr_left <;> intro w hw <;>
+    simp only [Function.comp, wordWeight, OMA.words_sum _ w hw] <;> push_cast <;> ring
 
 theorem OMA.ident (t ρ μ s : ℂ) (ht : t ≠ 1) (h1 : ρ + μ = 1) (h2 : ρ * μ = t - 1)
     (hs : s ^ 2 = t) (n : ℕ) :
@@ -61,22 +50,11 @@ theorem OMA.ident (t ρ μ s : ℂ) (ht : t ≠ 1) (h1 : ρ + μ = 1) (h2 : ρ *
   | succ n ih =>
     obtain ⟨hA, hB⟩ := ih
     refine ⟨hB, ?_⟩
-    show partitionCoeff t (n + 2) =
-        ρ ^ (n + 2) * heunCoeff (ρ / μ) (-ρ) (2 + s) (2 - s) 1 2 (n + 2)
-    rw [OMA.pc_rec, hA, hB]
-    simp only [heunCoeff]
-    set X := heunCoeff (ρ / μ) (-ρ) (2 + s) (2 - s) 1 2 (n + 1) with hX
-    set Y := heunCoeff (ρ / μ) (-ρ) (2 + s) (2 - s) 1 2 n with hY
-    have hN : (n : ℂ) + 2 ≠ 0 := by
-      have : ((n + 2 : ℕ) : ℂ) ≠ 0 := by exact_mod_cast (show n + 2 ≠ 0 by omega)
-      simpa using this
-    have hN' : (n : ℂ) + 1 + 1 ≠ 0 := by
-      rw [add_assoc]; norm_num; exact hN
+    rw [OMA.pc_rec, hA, hB, heunCoeff]
+    have hN : (n : ℂ) + 2 ≠ 0 := by exact_mod_cast (show n + 2 ≠ 0 by omega)
+    have hN' : (n : ℂ) + 1 + 1 ≠ 0 := by rw [add_assoc]; norm_num; exact hN
     field_simp
-    linear_combination (((n : ℂ) + 2) ^ 2 * ρ ^ (n + 2) * X +
-        ((n : ℂ) + 2) ^ 2 * ρ ^ (n + 1) * Y * (((n : ℂ) + 2) ^ 2 - t)) * h2 -
-      (((n : ℂ) + 2) ^ 2 * ρ ^ (n + 2) * X * (((n : ℂ) + 2) ^ 2 - 1)) * h1 -
-      (((n : ℂ) + 2) ^ 2 * ρ ^ (n + 1) * Y * ρ * μ) * hs
+    grind only
 
 theorem OMA.pc_one : ∀ n : ℕ, partitionCoeff 1 (n + 1) = 0
   | 0 => by simp [partitionCoeff, words,

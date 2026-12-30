@@ -1,42 +1,24 @@
 import OMAStatements.S_mo_253719
 import Mathlib
-namespace OMA.S_mo_253719
-variable {Q : Type*} [Ring Q] [IsDomain Q] {R : Subring Q} {X : Submonoid R}
-private theorem admiss {F : X → Ideal R} {S : Subring Q} (H : Realizes R X S F)
-    (hu : ∀ x : X, IsUnit (x.val : Q)) : Admissible R X F := by
-  refine ⟨fun x => (H.2 x _).2 ⟨1,S.one_mem,one_mul _⟩, ?_, ?_⟩
-  · intro x z t a e
-    have E := congrArg (fun r : R => (r : Q)) e
-    change (x.val : Q) * (t : Q) = (z.val : Q) at E
-    constructor
-    · intro ha
-      obtain ⟨s,hs,eq⟩ := (H.2 x a).1 ha
-      exact (H.2 z _).2 ⟨s,hs,by rw [← E, ← mul_assoc,eq]; rfl⟩
-    · intro ha
-      obtain ⟨s,hs,eq⟩ := (H.2 z _).1 ha
-      have ht : (t : Q) ≠ 0 := by
-        intro h
-        exact (hu z).ne_zero (by rw [← E,h,mul_zero])
-      apply (H.2 x a).2
-      exact ⟨s,hs,mul_right_cancel₀ ht (by rw [mul_assoc,E]; exact eq)⟩
-  · intro x y u a b v ha hb eq
-    obtain ⟨p,hp,ep⟩ := (H.2 x a).1 ha
-    obtain ⟨q,hq,eq'⟩ := (H.2 y b).1 hb
-    have E := congrArg (fun r : R => (r : Q)) eq
-    change (b : Q) * (u.val : Q) = (x.val : Q) * (v : Q) at E
-    apply (H.2 (y*u) _).2
-    refine ⟨p*q,S.mul_mem hp hq,?_⟩
-    change p*q*((y.val : Q)*(u.val : Q)) = (a : Q)*(v : Q)
-    rw [mul_assoc,← mul_assoc q,eq',E,← mul_assoc,ep]
-private def num (S : Subring Q) (h : R ≤ S) (x : X) : Ideal R where
-  carrier := {a | ∃ s ∈ S, s*(x.val : Q)=(a : Q)}
-  zero_mem' := ⟨0,S.zero_mem,zero_mul _⟩
-  add_mem' := by rintro a b ⟨p,hp,ep⟩ ⟨q,hq,eq⟩; exact ⟨_,S.add_mem hp hq,by rw [add_mul,ep,eq]; rfl⟩
-  smul_mem' := by rintro a b ⟨q,hq,eq⟩; exact ⟨_,S.mul_mem (h a.property) hq,by rw [mul_assoc,eq]; rfl⟩
-end OMA.S_mo_253719
+
+-- Source: https://mathoverflow.net/questions/253719
+-- Source: https://github.com/lefttosolve2/open-math-agents/blob/9291f4709d7d9fbc872a60b690e595c9ac98f9a9/proofs/mo-253719.lean
 open OMA.S_mo_253719 in
 theorem OMA.solution : type_of% @OMA.S_mo_253719.main := by
   intro Q _ _ R X hu hf hc ho
+  -- A denominator change and an Ore product, independent of the chosen subring.
+  have rescale {x z : X} {t : R} (e : x.val * t = z.val) (a : R) (q : Q) :
+      q * (x.val : Q) = (a : Q) ↔ q * (z.val : Q) = (a*t : R) := by
+    have ht : (t : Q) ≠ 0 := by
+      intro h
+      exact (hu z).ne_zero (by rw [← e, Subring.coe_mul, h, mul_zero])
+    rw [← e, Subring.coe_mul, ← mul_assoc, Subring.coe_mul, mul_left_inj' ht]
+  have mulEq {x y u : X} {a b v : R} {p q : Q}
+      (ep : p * (x.val : Q) = (a : Q)) (eq : q * (y.val : Q) = (b : Q))
+      (ev : b * u.val = x.val * v) :
+      p*q * ((y*u).val : Q) = (a*v : R) := by
+    change p*q * ((y.val : Q)*(u.val : Q)) = (a : Q)*(v : Q)
+    rw [mul_assoc, ← mul_assoc q, eq, ← Subring.coe_mul, ev, Subring.coe_mul, ← mul_assoc, ep]
   refine ⟨⟨?_,?_⟩,?_,?_⟩
   · intro F
     constructor
@@ -47,11 +29,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_253719.main := by
         rintro ⟨y,b,hb,eb⟩
         obtain ⟨z,t,s,et,es⟩ := hc x y
         apply (A.2.1 x z t a et).2
-        have E : a*t=b*s := by
-          apply Subtype.ext
-          change (a : Q)*(t : Q)=(b : Q)*(s : Q)
-          rw [← eq,← eb,mul_assoc,mul_assoc]
-          exact congrArg (q * ·) (congrArg (fun r : R => (r : Q)) (et.trans es.symm))
+        have E : a*t = b*s :=
+          Subtype.ext (((rescale et a q).1 eq).symm.trans ((rescale es b q).1 eb))
         rw [E]; exact (A.2.1 y z s b es).1 hb
       let T : Subring Q := {
         carrier := P
@@ -61,24 +40,18 @@ theorem OMA.solution : type_of% @OMA.S_mo_253719.main := by
         add_mem' := by
           rintro p q ⟨x,a,ha,ep⟩ ⟨y,b,hb,eq⟩
           obtain ⟨z,t,s,et,es⟩ := hc x y
-          have expand (k : Q) (w : X) (d l : R) (e : k*(w.val : Q)=(d : Q)) (el : w.val*l=z.val) : k*(z.val : Q)=(d*l : R) := by
-            rw [← el]; change k*((w.val : Q)*(l : Q))=(d : Q)*(l : Q); rw [← mul_assoc,e]
-          exact ⟨z,_,(F z).add_mem ((A.2.1 x z t a et).1 ha) ((A.2.1 y z s b es).1 hb),by rw [add_mul,expand p x a t ep et,expand q y b s eq es]; rfl⟩
+          refine ⟨z, _, (F z).add_mem ((A.2.1 x z t a et).1 ha) ((A.2.1 y z s b es).1 hb), ?_⟩
+          rw [add_mul, (rescale et a p).1 ep, (rescale es b q).1 eq]
+          rfl
         mul_mem' := by
           rintro p q ⟨x,a,ha,ep⟩ ⟨y,b,hb,eq⟩
           obtain ⟨u,v,ev⟩ := ho x b
-          refine ⟨y*u,a*v,A.2.2 x y u a b v ha hb ev,?_⟩
-          change p*q*((y.val : Q)*(u.val : Q))=(a : Q)*(v : Q)
-          have E := congrArg (fun r : R => (r : Q)) ev
-          change (b : Q)*(u.val : Q)=(x.val : Q)*(v : Q) at E
-          rw [mul_assoc,← mul_assoc q,eq,E,← mul_assoc,ep] }
+          exact ⟨y*u, a*v, A.2.2 x y u a b v ha hb ev, mulEq ep eq ev⟩ }
       refine ⟨T,⟨?_,?_⟩,?_⟩
       · intro a ha
         exact ⟨1,⟨a,ha⟩,by simpa using (F 1).mul_mem_left (⟨a,ha⟩ : R) (A.1 1),mul_one _⟩
       · intro x a
-        obtain ⟨u,eu⟩ := hu x
-        let q := (a : Q)*(↑u⁻¹ : Q)
-        have e : q*(x.val : Q)=(a : Q) := by simp [q,← eu,mul_assoc]
+        obtain ⟨q,e⟩ := (IsUnit.isUnit_iff_mulRight_bijective.mp (hu x)).2 (a : Q)
         refine ⟨fun ha => ⟨q,(rep q x a e).2 ha,e⟩,?_⟩
         rintro ⟨s,hs,es⟩; exact (rep s x a es).1 hs
       · intro S H
@@ -86,10 +59,23 @@ theorem OMA.solution : type_of% @OMA.S_mo_253719.main := by
         obtain ⟨x,a,e⟩ := hf q
         change q ∈ S ↔ P q
         rw [rep q x a e,H.2]
-        exact ⟨fun h => ⟨q,h,e⟩,by rintro ⟨s,hs,es⟩; rwa [← mul_right_cancel₀ (hu x).ne_zero (es.trans e.symm)]⟩
-    · rintro ⟨S,H,-⟩; exact admiss H hu
+        exact ⟨fun h => ⟨q,h,e⟩,by rintro ⟨s,hs,es⟩; rwa [← (hu x).mul_right_cancel (es.trans e.symm)]⟩
+    · rintro ⟨S,H,-⟩
+      refine ⟨fun x => (H.2 x _).2 ⟨1,S.one_mem,one_mul _⟩, ?_, ?_⟩
+      · intro x z t a e
+        rw [H.2, H.2]
+        exact exists_congr fun s => and_congr_right fun _ => rescale e a s
+      · intro x y u a b v ha hb ev
+        obtain ⟨p,hp,ep⟩ := (H.2 x a).1 ha
+        obtain ⟨q,hq,eq⟩ := (H.2 y b).1 hb
+        exact (H.2 (y*u) _).2 ⟨p*q, S.mul_mem hp hq, mulEq ep eq ev⟩
   · intro S h
-    refine ⟨num S h,⟨h,fun _ _ => Iff.rfl⟩,?_⟩
+    let num (x : X) : Ideal R := {
+      carrier := {a | ∃ s ∈ S, s*(x.val : Q)=(a : Q)}
+      zero_mem' := ⟨0,S.zero_mem,zero_mul _⟩
+      add_mem' := by rintro a b ⟨p,hp,ep⟩ ⟨q,hq,eq⟩; exact ⟨_,S.add_mem hp hq,by rw [add_mul,ep,eq]; rfl⟩
+      smul_mem' := by rintro a b ⟨q,hq,eq⟩; exact ⟨_,S.mul_mem (h a.property) hq,by rw [mul_assoc,eq]; rfl⟩ }
+    refine ⟨num, ⟨h,fun _ _ => Iff.rfl⟩, ?_⟩
     intro F H; funext x; ext a; exact H.2 x a
   · intro S h
     letI := (Subring.inclusion h).toModule
@@ -104,5 +90,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_253719.main := by
     · intro D; apply le_antisymm _ H.1; intro q hq
       obtain ⟨x,a,e⟩ := hf q
       obtain ⟨r,er⟩ := D x a ((H.2 x a).2 ⟨q,hq,e⟩)
-      have E : q=(r : Q) := mul_right_cancel₀ (hu x).ne_zero (e.trans (congrArg (fun b : R => (b : Q)) er))
+      have E : q=(r : Q) := (hu x).mul_right_cancel (e.trans (congrArg (fun b : R => (b : Q)) er))
       rw [E]; exact r.property

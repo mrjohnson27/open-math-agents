@@ -69,47 +69,6 @@ lemma first_step {V : Type*} {G : SimpleGraph V} {s t : V} (p : G.Path s t) (hst
   | nil => exact absurd rfl hst
   | cons h w' => exact ⟨_, by simp, h⟩
 
-lemma part1 {V : Type*} (G : SimpleGraph V) (s t : V) (ι : Type*) :
-    HasPacking (G := G) (s := s) (t := t) pathVertices ι ↔
-      Subsingleton ι ∧ (Nonempty ι → G.Reachable s t) := by
-  classical
-  constructor
-  · rintro ⟨f, hf⟩
-    refine ⟨⟨fun i j => ?_⟩, fun ⟨i⟩ => ⟨(f i).val⟩⟩
-    by_contra hij
-    by_cases hst : s = t
-    · subst hst
-      exact hij (f.injective ((Path.loop_eq _).trans (Path.loop_eq _).symm))
-    · obtain ⟨x, hx, hsx⟩ := first_step (f i) hst
-      exact hf hij (a := x) (b := s) hx (f j).val.start_mem_support hsx.symm
-  · rintro ⟨hs, hr⟩
-    by_cases hne : Nonempty ι
-    · obtain ⟨w⟩ := hr hne
-      let p : G.Path s t := w.toPath
-      exact ⟨⟨fun _ => p, fun i j _ => Subsingleton.elim i j⟩,
-        fun i j hij => absurd (Subsingleton.elim i j) hij⟩
-    · exact ⟨⟨fun i => (hne ⟨i⟩).elim, fun i => (hne ⟨i⟩).elim⟩, fun i => (hne ⟨i⟩).elim⟩
-
-lemma part2b {V : Type*} (G : SimpleGraph V) (s t : V) (ι : Type*) :
-    HasPacking (G := G) (s := s) (t := t) internalVertices ι ↔
-      HasIndependentSet (conflictGraph (G := G) (s := s) (t := t) internalVertices) ι := by
-  constructor
-  · rintro ⟨f, hf⟩
-    refine ⟨f, ?_⟩
-    rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ hne hadj
-    have hij : i ≠ j := fun h => hne (h ▸ rfl)
-    simp only [conflictGraph, SimpleGraph.fromRel_adj] at hadj
-    rcases hadj.2 with h | h
-    · exact h (hf hij)
-    · exact h (hf hij.symm)
-  · rintro ⟨f, hf⟩
-    refine ⟨f, fun i j hij => ?_⟩
-    have hne : f i ≠ f j := fun h => hij (f.injective h)
-    by_contra hna
-    exact hf ⟨i, rfl⟩ ⟨j, rfl⟩ hne (by
-      simp only [conflictGraph, SimpleGraph.fromRel_adj]
-      exact ⟨hne, Or.inl hna⟩)
-
 section part3
 variable {V : Type*} (G : SimpleGraph V)
 
@@ -145,46 +104,75 @@ lemma int_P (x : V) (a : V ⊕ Bool) : a ∈ internalVertices (P G x) ↔ a = Su
   · rintro rfl
     simp
 
-lemma part3 (ι : Type*) :
-    HasIndependentSet G ι ↔
-      HasPacking (G := terminalExtension G) (s := Sum.inr false) (t := Sum.inr true)
-        internalVertices ι := by
-  constructor
-  · rintro ⟨f, hf⟩
-    refine ⟨⟨fun i => P G (f i), fun i j h => f.injective ?_⟩, fun i j hij => ?_⟩
-    · have := congrArg (fun p : (terminalExtension G).Path _ _ => p.val.getVert 1) h
-      simpa [P] using this
-    · intro a b ha hb hab
-      have ha' := (int_P G (f i) a).1 ha
-      have hb' := (int_P G (f j) b).1 hb
-      subst ha' hb'
-      rw [hC] at hab
-      exact hf ⟨i, rfl⟩ ⟨j, rfl⟩ (fun e => hij (f.injective e)) hab
-  · rintro ⟨g, hg⟩
-    have h : ∀ i, ∃ v, Sum.inl v ∈ internalVertices (g i) := by
-      intro i
-      obtain ⟨x, hx, hsx⟩ := first_step (g i) (by simp)
-      cases x with
-      | inl v => exact ⟨v, hx, by simp, by simp⟩
-      | inr b => exact absurd hsx (hD G b)
-    choose f hfi using h
-    refine ⟨⟨f, fun i j e => ?_⟩, ?_⟩
-    · by_contra hij
-      have hd := disj (g i) (g j) (g.injective.ne hij) (hg hij)
-      have h1 := hfi i
-      have h2 := hfi j
-      rw [e] at h1
-      exact Set.disjoint_left.1 hd h1 h2
-    · rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ hne hadj
-      have hij : i ≠ j := fun e => hne (by simp [e])
-      exact hg hij (hfi i) (hfi j) ((hC G _ _).2 hadj)
-
 end part3
-
 end OMA.W217_172770
 
-theorem OMA.solution : type_of% @OMA.S_mo_172770.main :=
-  ⟨fun _V G s t ι => OMA.W217_172770.part1 G s t ι,
-   fun _V G s t => ⟨fun p q hpq h => OMA.W217_172770.disj p q hpq h,
-     fun ι => OMA.W217_172770.part2b G s t ι⟩,
-   fun _V G ι => OMA.W217_172770.part3 G ι⟩
+open OMA.W217_172770 OMA.S_mo_172770 SimpleGraph in
+set_option maxHeartbeats 1400000 in
+theorem OMA.solution : type_of% @OMA.S_mo_172770.main := by
+  refine ⟨?_,fun V G s t => ⟨fun p q hpq h => disj p q hpq h,?_⟩,?_⟩
+  · intro V G s t ι
+    classical
+    constructor
+    · rintro ⟨f, hf⟩
+      refine ⟨⟨fun i j => ?_⟩, fun ⟨i⟩ => ⟨(f i).val⟩⟩
+      by_contra hij
+      by_cases hst : s = t
+      · subst hst
+        exact hij (f.injective ((Path.loop_eq _).trans (Path.loop_eq _).symm))
+      · obtain ⟨x, hx, hsx⟩ := first_step (f i) hst
+        exact hf hij (a := x) (b := s) hx (f j).val.start_mem_support hsx.symm
+    · rintro ⟨hs, hr⟩
+      by_cases hne : Nonempty ι
+      · obtain ⟨w⟩ := hr hne
+        let p : G.Path s t := w.toPath
+        exact ⟨⟨fun _ => p, fun i j _ => Subsingleton.elim i j⟩,
+          fun i j hij => absurd (Subsingleton.elim i j) hij⟩
+      · exact ⟨⟨fun i => (hne ⟨i⟩).elim, fun i => (hne ⟨i⟩).elim⟩, fun i => (hne ⟨i⟩).elim⟩
+  · intro ι
+    constructor
+    · rintro ⟨f, hf⟩
+      refine ⟨f, ?_⟩
+      rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ hne hadj
+      have hij : i ≠ j := fun h => hne (h ▸ rfl)
+      simp only [conflictGraph, SimpleGraph.fromRel_adj] at hadj
+      rcases hadj.2 with h | h
+      · exact h (hf hij)
+      · exact h (hf hij.symm)
+    · rintro ⟨f, hf⟩
+      refine ⟨f, fun i j hij => ?_⟩
+      have hne : f i ≠ f j := fun h => hij (f.injective h)
+      by_contra hna
+      exact hf ⟨i, rfl⟩ ⟨j, rfl⟩ hne (by
+        simp only [conflictGraph, SimpleGraph.fromRel_adj]
+        exact ⟨hne, Or.inl hna⟩)
+  · intro V G ι
+    constructor
+    · rintro ⟨f, hf⟩
+      refine ⟨⟨fun i => P G (f i), fun i j h => f.injective ?_⟩, fun i j hij => ?_⟩
+      · have := congrArg (fun p : (terminalExtension G).Path _ _ => p.val.getVert 1) h
+        simpa [P] using this
+      · intro a b ha hb hab
+        have ha' := (int_P G (f i) a).1 ha
+        have hb' := (int_P G (f j) b).1 hb
+        subst ha' hb'
+        rw [hC] at hab
+        exact hf ⟨i, rfl⟩ ⟨j, rfl⟩ (fun e => hij (f.injective e)) hab
+    · rintro ⟨g, hg⟩
+      have h : ∀ i, ∃ v, Sum.inl v ∈ internalVertices (g i) := by
+        intro i
+        obtain ⟨x, hx, hsx⟩ := first_step (g i) (by simp)
+        cases x with
+        | inl v => exact ⟨v, hx, by simp, by simp⟩
+        | inr b => exact absurd hsx (hD G b)
+      choose f hfi using h
+      refine ⟨⟨f, fun i j e => ?_⟩, ?_⟩
+      · by_contra hij
+        have hd := disj (g i) (g j) (g.injective.ne hij) (hg hij)
+        have h1 := hfi i
+        have h2 := hfi j
+        rw [e] at h1
+        exact Set.disjoint_left.1 hd h1 h2
+      · rintro _ ⟨i, rfl⟩ _ ⟨j, rfl⟩ hne hadj
+        have hij : i ≠ j := fun e => hne (by simp [e])
+        exact hg hij (hfi i) (hfi j) ((hC G _ _).2 hadj)

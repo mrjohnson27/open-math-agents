@@ -70,8 +70,7 @@ private theorem value_copies {ae : List ℕ} {n : ℕ}
 private theorem last_nonzero_of_palindrome {ae : List ℕ} {a : ℕ} {tail : List ℕ}
     (hpal : ae.reverse = ae) (ah : ae = a :: tail) (ha : a ≠ 0) :
     ∀ h : ae ≠ [], ae.getLast h ≠ 0 := by
-  have hlast : ae = tail.reverse ++ [a] := by
-    rw [← hpal, ah, List.reverse_cons]
+  have hlast : ae = tail.reverse ++ [a] := by grind
   intro h
   simp [hlast, ha]
 
@@ -91,11 +90,9 @@ private theorem exists_admissible (n : ℕ) (hn : 0 < n) (h10 : ¬ 10 ∣ n) :
   let aj := List.replicate pad 0
   let ae := ak ++ aj ++ ak.reverse
   have hlength : ae.length = d * (ag + 1) := by
-    have hw : ag ≤ d * (ag + 1) := by
-      have h := Nat.mul_le_mul_right (ag + 1) (show 1 ≤ d by omega)
-      omega
+    have hw : ag ≤ d * (ag + 1) := by nlinarith
     have hp : ag + pad = d * (ag + 1) := Nat.add_sub_of_le hw
-    simpa [ae, aj, ag, two_mul, add_assoc, add_left_comm, add_comm] using hp
+    grind
   have hpal : ae.reverse = ae := by
     simp [ae, aj, List.append_assoc]
   have hleft : af ≠ [] := by simp [af, hdigits]
@@ -103,7 +100,7 @@ private theorem exists_admissible (n : ℕ) (hn : 0 < n) (h10 : ¬ 10 ∣ n) :
   have hlow : Nat.ofDigits 10 af = n := by
     simp [af, aa, Nat.ofDigits_append_replicate_zero, Nat.ofDigits_digits]
   let rest := aa ++ aj ++ ak.reverse
-  have hword : ae = af ++ rest := by simp [ae, ak, rest, List.append_assoc]
+  have hword : ae = af ++ rest := by grind
   have hval : Nat.ofDigits 10 ae =
       n + 10 ^ k * (10 ^ aa.length * Nat.ofDigits 10 rest) := by
     rw [hword, Nat.ofDigits_append, hlow]
@@ -117,12 +114,10 @@ private theorem exists_admissible (n : ℕ) (hn : 0 < n) (h10 : ¬ 10 ∣ n) :
     have hz : n ≡ 0 [MOD n] := by simp [Nat.ModEq]
     have hp : 10 ^ k * B * C ≡ 10 ^ k * C [MOD n] := (hperiod (ag + 1)).mul_right C
     rw [show B * (10 ^ k * C) = 10 ^ k * B * C by ac_rfl]
-    exact ((hz.mul_left B).add hp).trans ((hz.add (Nat.ModEq.refl _)).symm)
+    simp_all
   have hvalid : ∀ a ∈ ae, a < 10 := by
     intro a ha
-    have hh : a ∈ aa ∨ a = 0 := by
-      simp only [ae, ak, af, aj, List.mem_append, List.mem_reverse, List.mem_replicate] at ha
-      tauto
+    have hh : a ∈ aa ∨ a = 0 := by grind
     rcases hh with hh | rfl
     · exact Nat.digits_lt_base (by decide) hh
     · decide
@@ -130,10 +125,7 @@ private theorem exists_admissible (n : ℕ) (hn : 0 < n) (h10 : ¬ 10 ∣ n) :
   have hfull : full = ae ++ copies ae (n - 1) := by
     conv_lhs => unfold full; rw [show n = (n - 1) + 1 by omega]
     rfl
-  have ah : ∃ tail, full = n % 10 :: tail := by
-    rw [hfull, hword]
-    simp only [af, hdr, List.cons_append]
-    exact ⟨_, rfl⟩
+  have ah : ∃ tail, full = n % 10 :: tail := by aesop
   obtain ⟨tail, ah⟩ := ah
   have hrev : full.reverse = full := copies_palindrome hpal _
   let m := Nat.ofDigits 10 full
@@ -151,18 +143,15 @@ private theorem exists_admissible (n : ℕ) (hn : 0 < n) (h10 : ¬ 10 ∣ n) :
   · rw [hmDigits, hrev]
   · refine ⟨af, aj ++ ak.reverse ++ copies ae (n - 1), hleft, ?_, ?_⟩
     · simp [hhalf]
-    · rw [hmDigits, hfull]
-      simp [ae, ak, aa, List.append_assoc]
+    · grind
 
 private theorem not_admissible_of_dvd {n m : ℕ} (h : 10 ∣ n) : ¬ admissible n m := by
   rintro ⟨hm, hnm, hpal, -⟩
   have hmd := Nat.mod_eq_zero_of_dvd (h.trans hnm)
-  have ah : Nat.digits 10 m = 0 :: Nat.digits 10 (m / 10) := by
-    rw [Nat.digits_eq_cons_digits_div (by decide) hm.ne', hmd]
+  have ah : Nat.digits 10 m = 0 :: Nat.digits 10 (m / 10) := by simp_all
   have hnonzero := Nat.getLast_digit_ne_zero 10 hm.ne'
-  have hz : Nat.digits 10 m = (Nat.digits 10 (m / 10)).reverse ++ [0] := by
-    conv_lhs => rw [← hpal, ah, List.reverse_cons]
-  exact hnonzero (by simp [hz])
+  have hz : Nat.digits 10 m = (Nat.digits 10 (m / 10)).reverse ++ [0] := by grind
+  grind
 
 end A084043Proof
 
