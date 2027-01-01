@@ -499,9 +499,67 @@ theorem aggregate_four_slack {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:�
   rw [Nat.mul_comm n (4*n),Nat.mul_comm n 4] at h
   omega
 
-theorem deficit_two_four {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
+theorem degree_pos_of_connected {n:ℕ}(hn:2≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(u:Fin n):
+    0<G.degree u:=by
+  have hne:∃ v:Fin n,v≠u:=by
+    by_contra! h
+    have H:(Finset.univ:Finset (Fin n))={u}:=by ext v;simp [h v]
+    have hcard:=congrArg Finset.card H
+    simp at hcard
+    omega
+  obtain ⟨v,hv⟩:=hne
+  have hd:G.dist u v>0:=by
+    by_contra! hh
+    have h0:G.dist u v=0:=by omega
+    exact hv ((hc.dist_eq_zero_iff.mp h0).symm)
+  obtain ⟨r,hr⟩:=Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hd)
+  obtain ⟨x,hx,_⟩:=predecessor G hc v u r (by rw [SimpleGraph.dist_comm];exact hr)
+  rw [←card_neighborFinset_eq_degree]
+  exact Finset.card_pos.mpr ⟨x,(G.mem_neighborFinset u x).mpr hx⟩
+
+theorem shell_two_nonempty {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)
+    (x:Fin n)(hx:G.degree x<4): ((Finset.univ.filter fun zz : Fin n => G.dist x zz = 2)).Nonempty := by
+  have hy:∃ v:Fin n,v≠x ∧ ¬G.Adj x v:=by
+    by_contra! h
+    have hs:Finset.univ.erase x⊆G.neighborFinset x:=by
+      intro v hv
+      exact (G.mem_neighborFinset x v).mpr (h v (Finset.ne_of_mem_erase hv))
+    have hcard:=Finset.card_le_card hs
+    rw [Finset.card_erase_of_mem (Finset.mem_univ x),Finset.card_univ,Fintype.card_fin,card_neighborFinset_eq_degree] at hcard
+    omega
+  obtain ⟨v,hvx,hna⟩:=hy
+  have hd:2≤G.dist x v:=by
+    have h0:G.dist x v≠0:=fun h=>hvx (hc.dist_eq_zero_iff.mp h).symm
+    have h1:G.dist x v≠1:=fun h=>hna (dist_eq_one_iff_adj.mp h)
+    omega
+  have descend (r:ℕ) (v:Fin n)(he:G.dist x v=r)(hr:2≤r):∃ z,G.dist x z=2:=by
+    induction r using Nat.strong_induction_on generalizing v with
+    | h r ih =>
+      by_cases h:r=2
+      · exact ⟨v,he.trans h⟩
+      · have eq:G.dist x v=(r-1)+1:=by omega
+        obtain ⟨z,_,hz⟩:=predecessor G hc x v (r-1) eq
+        exact ih (r-1) (by omega) z hz (by omega)
+  obtain ⟨z,hz⟩:=descend (G.dist x v) v rfl hd
+  exact ⟨z,(shell_mem G x z 2).mpr hz⟩
+
+theorem deficit_shell2_ge_deficit {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)
+    (hd:∀ v,G.degree v≤4):
+    (∑ v:Fin n,(4-G.degree v))≤(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 2)).card):=by
+
+  apply Finset.sum_le_sum
+  intro v _
+  by_cases h:G.degree v<4
+  · have hs:=Finset.card_pos.mpr (shell_two_nonempty hn G hc v h)
+    calc
+      _ = (4-G.degree v)*1:=by simp
+      _ ≤ _ := Nat.mul_le_mul_left _ (by omega)
+  · have hz:4-G.degree v=0:=by omega
+    rw [hz,zero_mul]
+
+theorem deficit_two_four32 {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
     (hk:(∑ v, (4-G.degree v))=2):
-    4*n*n+30≤(∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-2):=by
+    4*n*n+32≤(∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-2):=by
   have dmin (v:Fin n):2≤G.degree v:=by
     have h:(4-G.degree v)≤∑ u,(4-G.degree u):= by
       apply Finset.single_le_sum (f:=fun u:Fin n=>4-G.degree u)
@@ -520,6 +578,8 @@ theorem deficit_two_four {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v
         _ ≤ _ := Finset.sum_le_sum fun v _=>by
           rw [Nat.mul_comm 3]
           exact Nat.mul_le_mul_left _ (hh v)
+    have h2:=deficit_shell2_ge_deficit hn G hc hd
+    rw [hk] at h2
     have H:=aggregate_four_refined G hc hd
     rw [dh] at H
     omega
@@ -576,27 +636,132 @@ theorem deficit_two_four {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v
     dsimp [q] at H
     omega
 
-theorem degree_pos_of_connected {n:ℕ}(hn:2≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(u:Fin n):
-    0<G.degree u:=by
-  have hne:∃ v:Fin n,v≠u:=by
-    by_contra! h
-    have H:(Finset.univ:Finset (Fin n))={u}:=by ext v;simp [h v]
-    have hcard:=congrArg Finset.card H
-    simp at hcard
-    omega
-  obtain ⟨v,hv⟩:=hne
-  have hd:G.dist u v>0:=by
-    by_contra! hh
-    have h0:G.dist u v=0:=by omega
-    exact hv ((hc.dist_eq_zero_iff.mp h0).symm)
-  obtain ⟨r,hr⟩:=Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hd)
-  obtain ⟨x,hx,_⟩:=predecessor G hc v u r (by rw [SimpleGraph.dist_comm];exact hr)
-  rw [←card_neighborFinset_eq_degree]
-  exact Finset.card_pos.mpr ⟨x,(G.mem_neighborFinset u x).mpr hx⟩
+theorem totalShell_one {n:ℕ}(G:SimpleGraph (Fin n)):(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)=∑ v,G.degree v:=by
 
-theorem deficit_four_four {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
+  simp_rw [shell_one]
+
+theorem aggregate_actual_row {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)
+    (d:ℕ)(hpos:0<d):
+    d*n*n≤(∑ u:Fin n,∑ v,G.dist u v)+d*n+
+      ∑ k∈Finset.range (d-1),(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (k+1))).card)*(d-(k+1)):=by
+  have row (u:Fin n):d*n≤(∑ v,G.dist u v)+d+
+      ∑ k∈Finset.range (d-1),((Finset.univ.filter fun zz : Fin n => G.dist u zz = (k+1))).card*(d-(k+1)):=by
+    have pointwise (v:Fin n):d≤G.dist u v+∑ k∈Finset.range d,(if G.dist u v=k then d-k else 0):=by
+      by_cases hv:G.dist u v<d
+      · have hm:G.dist u v∈Finset.range d:=Finset.mem_range.mpr hv
+        have hz:∑ k∈Finset.range d,(if G.dist u v=k then d-k else 0)=d-G.dist u v:=by
+          rw [Finset.sum_eq_single (G.dist u v)]
+          · simp
+          · intro b hb hne; simp [Ne.symm hne]
+          · intro h;exact (h hm).elim
+        rw [hz];omega
+      · omega
+    have h:=Finset.sum_le_sum (s:=Finset.univ) fun v _=>pointwise v
+    rw [Finset.sum_add_distrib,Finset.sum_comm] at h
+    have eqk (k:ℕ):(∑ v:Fin n,if G.dist u v=k then d-k else 0)=((Finset.univ.filter fun zz : Fin n => G.dist u zz = k)).card*(d-k):=by
+      rw [←Finset.sum_filter];simp
+    simp_rw [eqk] at h
+    have hzero:((Finset.univ.filter fun zz : Fin n => G.dist u zz = 0)).card=1:=by
+      have e:(Finset.univ.filter fun zz : Fin n => G.dist u zz = 0)={u}:=by ext v;simp [hc.dist_eq_zero_iff,eq_comm]
+      rw [e,Finset.card_singleton]
+    obtain ⟨r,rfl⟩:=Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hpos)
+    rw [Finset.sum_range_succ'] at h
+    simp only [hzero,Nat.sub_zero,Nat.one_mul,Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul,Nat.cast_id] at h
+    rw [Nat.mul_comm n (r+1)] at h
+    change (r+1)*n≤(∑ v,G.dist u v)+(r+1)+∑ k∈Finset.range r,((Finset.univ.filter fun zz : Fin n => G.dist u zz = (k+1))).card*(r+1-(k+1))
+    simp only [Nat.succ_eq_add_one] at h
+    omega
+  have h:=Finset.sum_le_sum (s:=Finset.univ) fun u _=>row u
+  simp only [Finset.sum_add_distrib,Finset.sum_const,Finset.card_univ,Fintype.card_fin,nsmul_eq_mul,Nat.cast_id] at h
+  rw [Finset.sum_comm (s:=Finset.univ) (t:=Finset.range (d-1))] at h
+  simp_rw [←Finset.sum_mul] at h
+
+  rw [Nat.mul_comm n (d*n),Nat.mul_comm n d] at h
+  exact h
+
+theorem totalShell_loss1 {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)(r:ℕ):
+    (∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (r+2))).card)+3^r*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)≤3^(r+1)*(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by
+  induction r with
+  | zero =>
+    have h:=shell_deficit_step G hc hd 1 (by decide)
+    simpa using h
+  | succ r ih =>
+    have h:=shell_deficit_step G hc hd (r+2) (by omega)
+    rw [show r+2+1=r+1+2 by omega] at h
+    have hm:=Nat.mul_le_mul_left 3 ih
+    calc
+      _ ≤ 3*(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (r+2))).card)+3^(r+1)*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by omega
+      _ = 3*((∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (r+2))).card)+3^r*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)):=by rw [Nat.mul_add,pow_succ];ac_rfl
+      _ ≤ _ := by rw [pow_succ 3 (r+1)];simpa only [Nat.mul_assoc,Nat.mul_left_comm,Nat.mul_comm] using hm
+
+theorem B_succ2 (r:ℕ):(∑ ii∈Finset.range ((r+2)-1),((r+2)-(ii+1))*3^ii)=(r+1)+3*(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii):=by
+
+  rw [show r+2-1=r+1 by omega,show r+1-1=r by omega,Finset.sum_range_succ']
+  simp only [Nat.zero_add,Nat.sub_zero,pow_zero,Nat.mul_one]
+  rw [Finset.mul_sum]
+  have h:(∑ k∈Finset.range r,(r+2-(k+1+1))*3^(k+1))=
+    ∑ k∈Finset.range r,3*((r+1-(k+1))*3^k):=by
+    apply Finset.sum_congr rfl
+    intro k hk
+    rw [pow_succ]
+    have e:r+2-(k+1+1)=r+1-(k+1):=by omega
+    rw [e]
+    ac_rfl
+  rw [h]
+  omega
+
+theorem aggregate_loss1 {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)(r:ℕ):
+    (r+2)*n*n+(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)≤
+      (∑ u:Fin n,∑ v,G.dist u v)+(r+2)*n+(∑ ii∈Finset.range ((r+2)-1),((r+2)-(ii+1))*3^ii)*(∑ v,G.degree v):=by
+  have h:=aggregate_actual_row G hc (r+2) (by omega)
+  rw [show r+2-1=r+1 by omega,Finset.sum_range_succ'] at h
+  have hsum:=Finset.sum_le_sum (s:=Finset.range r) fun k _ =>
+    Nat.mul_le_mul_right (r+1-(k+1)) (totalShell_loss1 G hc hd k)
+  simp only [Nat.add_mul] at hsum
+  rw [Finset.sum_add_distrib] at hsum
+  have eD:(∑ k∈Finset.range r,3^k*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)*(r+1-(k+1)))=(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)*(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by
+
+    rw [show r+1-1=r by omega,Finset.sum_mul]
+    apply Finset.sum_congr rfl;intro k hk;ac_rfl
+  have eT:(∑ k∈Finset.range r,3^(k+1)*(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)*(r+1-(k+1)))=3*(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)*(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by
+
+    have aux (T : ℕ) : (∑ k∈Finset.range r,3^(k+1)*T*(r+1-(k+1)))=3*(∑ ii∈Finset.range (r+1-1),(r+1-(ii+1))*3^ii)*T := by
+      rw [show r+1-1=r by omega,Finset.mul_sum,Finset.sum_mul]
+      apply Finset.sum_congr rfl;intro k hk;rw [pow_succ];ac_rfl
+    exact aux (∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card)
+  rw [eD,eT] at hsum
+  have eh:(∑ k∈Finset.range r,(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (k+1+1))).card)*(r+2-(k+1+1)))=
+    ∑ k∈Finset.range r,(∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = (k+2))).card)*(r+1-(k+1)):=by
+    apply Finset.sum_congr rfl;intro k hk
+    rw [show k+1+1=k+2 by omega,show r+2-(k+2)=r+1-(k+1) by omega]
+  simp only [Nat.zero_add] at h
+  rw [eh,show r+2-1=r+1 by omega] at h
+  rw [B_succ2,←totalShell_one]
+  rw [Nat.add_mul (r+1) (3*(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)) ((∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card))]
+  rw [Nat.mul_comm (r+1) ((∑ ww:Fin n,((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card))]
+  omega
+
+theorem deficit_two_shell1 {n:ℕ}(G:SimpleGraph (Fin n))(hd:∀ v,G.degree v≤4)
+    (hk:(∑ v,(4-G.degree v))=2):4≤(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by
+  have dmin (v:Fin n):2≤G.degree v:=by
+    have h:(4-G.degree v)≤∑ u,(4-G.degree u):=by
+      apply Finset.single_le_sum (f:=fun u:Fin n=>4-G.degree u)
+      · intro;exact fun _=>Nat.zero_le _
+      · simp
+    rw [hk] at h
+    omega
+
+  simp_rw [shell_one]
+  calc
+    4 = 2*∑ v,(4-G.degree v):=by rw [hk]
+    _ = ∑ v,2*(4-G.degree v):=by rw [Finset.mul_sum]
+    _ ≤ _ := Finset.sum_le_sum fun v _=>by
+      rw [Nat.mul_comm 2]
+      exact Nat.mul_le_mul_left _ (dmin v)
+
+theorem deficit_four_shell1 {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
     (hk:(∑ v,(4-G.degree v))=4):
-    4*n*n+30 ≤ (∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-4):=by
+    6≤(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by
   have dpos:=degree_pos_of_connected (by omega : 2≤n) G hc
   have hex:∃ x:Fin n,G.degree x=2∨G.degree x=3:=by
     by_contra! hh
@@ -622,9 +787,38 @@ theorem deficit_four_four {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connecte
   simp only [Finset.sum_add_distrib,Finset.sum_ite_eq',Finset.mem_univ,if_true] at h
   rw [hk] at h
   have h1:6≤(∑ ww:Fin n,(4-G.degree ww)*((Finset.univ.filter fun zz : Fin n => G.dist ww zz = 1)).card):=by simp_rw [shell_one];exact h
+  exact h1
+
+theorem deficit_four_four34 {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
+    (hk:(∑ v,(4-G.degree v))=4):
+    4*n*n+34≤(∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-4):=by
+  have h1:=deficit_four_shell1 hn G hc hd hk
+  have h2:=deficit_shell2_ge_deficit hn G hc hd
+  rw [hk] at h2
   have H:=aggregate_four_refined G hc hd
   rw [degree_deficit G hd 4 hk] at H
   omega
+
+theorem deficit_twogen {n:ℕ}(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
+    (hk:(∑ v,(4-G.degree v))=2)(r:ℕ):
+    (r+2)*n*n+4*(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)≤
+      (∑ u:Fin n,∑ v,G.dist u v)+(r+2)*n+(∑ ii∈Finset.range ((r+2)-1),((r+2)-(ii+1))*3^ii)*(4*n-2):=by
+  have H:=aggregate_loss1 G hc hd r
+  rw [degree_deficit G hd 2 hk] at H
+  have h:=Nat.mul_le_mul_left ((∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)) (deficit_two_shell1 G hd hk)
+  rw [Nat.mul_comm ((∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)) 4] at h
+  omega
+
+theorem deficit_fourgen {n:ℕ}(hn:5≤n)(G:SimpleGraph (Fin n))(hc:G.Connected)(hd:∀ v,G.degree v≤4)
+    (hk:(∑ v,(4-G.degree v))=4)(r:ℕ):
+    (r+2)*n*n+6*(∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)≤
+      (∑ u:Fin n,∑ v,G.dist u v)+(r+2)*n+(∑ ii∈Finset.range ((r+2)-1),((r+2)-(ii+1))*3^ii)*(4*n-4):=by
+  have H:=aggregate_loss1 G hc hd r
+  rw [degree_deficit G hd 4 hk] at H
+  have h:=Nat.mul_le_mul_left ((∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)) (deficit_four_shell1 hn G hc hd hk)
+  rw [Nat.mul_comm ((∑ ii∈Finset.range ((r+1)-1),((r+1)-(ii+1))*3^ii)) 6] at h
+  omega
+
 
 /-- Remaining one-bond-deficit case after excluding every competitor
 meeting the aggregate Moore bound with the exact valence deficit, and the two explicit generalized-polygon orders. -/
@@ -636,7 +830,11 @@ def H1 : Prop := ∀ (n : ℕ), 5 ≤ n → n ≠ 80 → n ≠ 728 →
     d*n*n < (∑ u : Fin n, ∑ v : Fin n, H.dist u v)+2+d*n+
       (∑ i∈Finset.range (d-1),(d-(i+1))*3^i)*(4*n-2)) →
   (∀ H : SimpleGraph (Fin n), Chemical H →
-    4*n*n+30 < (∑ u : Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-2)) →
+    4*n*n+32 < (∑ u : Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-2)) →
+  (∀ H : SimpleGraph (Fin n), Chemical H → ∀ r : ℕ,
+    (r+2)*n*n+4*(∑ i∈Finset.range r,(r+1-(i+1))*3^i) <
+      (∑ u : Fin n,∑ v,H.dist u v)+2+(r+2)*n+
+        (∑ i∈Finset.range (r+1),(r+2-(i+1))*3^i)*(4*n-2)) →
   ∃ H : SimpleGraph (Fin n), Chemical H ∧ wiener H < wiener G
 
 /-- The corresponding two-bond-deficit case. -/
@@ -648,7 +846,11 @@ def H2 : Prop := ∀ (n : ℕ), 5 ≤ n → n ≠ 80 → n ≠ 728 →
     d*n*n < (∑ u : Fin n, ∑ v : Fin n, H.dist u v)+2+d*n+
       (∑ i∈Finset.range (d-1),(d-(i+1))*3^i)*(4*n-4)) →
   (∀ H : SimpleGraph (Fin n), Chemical H →
-    4*n*n+30 < (∑ u : Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-4)) →
+    4*n*n+34 < (∑ u : Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-4)) →
+  (∀ H : SimpleGraph (Fin n), Chemical H → ∀ r : ℕ,
+    (r+2)*n*n+6*(∑ i∈Finset.range r,(r+1-(i+1))*3^i) <
+      (∑ u : Fin n,∑ v,H.dist u v)+2+(r+2)*n+
+        (∑ i∈Finset.range (r+1),(r+2-(i+1))*3^i)*(4*n-4)) →
   ∃ H : SimpleGraph (Fin n), Chemical H ∧ wiener H < wiener G
 
 /-- The incidence graph of the symplectic generalized quadrangle W(3,3)
@@ -676,14 +878,30 @@ theorem main : H1 → H2 → H3 → H4 →
     by_contra! ht
     have hl := strict_aggregate G H hc.1 hc.2 k hk d hd ht
     exact (not_lt_of_ge (hmin H hH)) hl
-  have noFour (k : ℕ) (hk : (∑ v, (4-G.degree v))=k)
-      (hl : 4*n*n+30≤(∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-k)) :
+  have noFour (k c : ℕ) (hk : (∑ v, (4-G.degree v))=k)
+      (hl : 4*n*n+c≤(∑ u:Fin n,∑ v,G.dist u v)+4*n+18*(4*n-k)) :
       ∀ H : SimpleGraph (Fin n), Chemical H →
-        4*n*n+30 < (∑ u:Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-k) := by
+        4*n*n+c < (∑ u:Fin n,∑ v,H.dist u v)+2+4*n+18*(4*n-k) := by
     intro H hH
     by_contra! ht
     have hmin' := hmin H hH
     change (∑ u:Fin n,∑ v,G.dist u v)/2≤(∑ u:Fin n,∑ v,H.dist u v)/2 at hmin'
+    omega
+  have noGen (k c : ℕ) (hk : (∑ v, (4-G.degree v))=k)
+      (hl : ∀ r : ℕ, (r+2)*n*n+c*(∑ i∈Finset.range (r+1-1),(r+1-(i+1))*3^i)≤
+        (∑ u:Fin n,∑ v,G.dist u v)+(r+2)*n+
+          (∑ i∈Finset.range (r+2-1),(r+2-(i+1))*3^i)*(4*n-k)) :
+      ∀ H : SimpleGraph (Fin n), Chemical H → ∀ r : ℕ,
+        (r+2)*n*n+c*(∑ i∈Finset.range r,(r+1-(i+1))*3^i) <
+          (∑ u:Fin n,∑ v,H.dist u v)+2+(r+2)*n+
+            (∑ i∈Finset.range (r+1),(r+2-(i+1))*3^i)*(4*n-k) := by
+    intro H hH r
+    by_contra! ht
+    have hmin' := hmin H hH
+    change (∑ u:Fin n,∑ v,G.dist u v)/2≤(∑ u:Fin n,∑ v,H.dist u v)/2 at hmin'
+    have hL := hl r
+    simp only [Nat.add_sub_cancel] at hL
+    rw [show r+2-1=r+1 by omega] at hL
     omega
   have noT : (∀ H : SimpleGraph (Fin n), Chemical H → ∀ d : ℕ, 3 ≤ d →
     ∃ u : Fin n, d*n < (∑ v, H.dist u v)+d+4*(∑ k∈Finset.range (d-1),(d-(k+1))*3^k)) := by
@@ -715,9 +933,9 @@ theorem main : H1 → H2 → H3 → H4 →
   have hcl' : ∀ u ∈ S, ∀ v ∈ S, u ≠ v → G.Adj u v :=
     fun u hu v hv huv => hcl u v ((hmem u).mp hu) ((hmem v).mp hv) huv
   rcases deficit_two_or_four hn G hc S hs hmem hcl' with h|h
-  · obtain ⟨H,hH,hW⟩ := h1 n hn hn80 hn728 G hc hcl h (noA 2 h) (noFour 2 h (deficit_two_four G hc.1 hc.2 h))
+  · obtain ⟨H,hH,hW⟩ := h1 n hn hn80 hn728 G hc hcl h (noA 2 h) (noFour 2 32 h (deficit_two_four32 hn G hc.1 hc.2 h)) (noGen 2 4 h (deficit_twogen G hc.1 hc.2 h))
     exact (not_lt_of_ge (hmin H hH)) hW
-  · obtain ⟨H,hH,hW⟩ := h2 n hn hn80 hn728 G hc hcl h (noA 4 h) (noFour 4 h (deficit_four_four hn G hc.1 hc.2 h))
+  · obtain ⟨H,hH,hW⟩ := h2 n hn hn80 hn728 G hc hcl h (noA 4 h) (noFour 4 34 h (deficit_four_four34 hn G hc.1 hc.2 h)) (noGen 4 6 h (deficit_fourgen hn G hc.1 hc.2 h))
     exact (not_lt_of_ge (hmin H hH)) hW
 
 end
